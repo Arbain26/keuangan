@@ -1,9 +1,11 @@
-import { useEffect, useState, useMemo } from 'react';
-import { fetchPublicTransactions } from '../lib/api';
+import { useEffect, useState, useMemo, useCallback } from 'react';
+import { fetchTransactions } from '../lib/api';
+import { supabase } from '../lib/supabaseClient';
+import { getUserSubscriptionStatus } from '../utils/subscriptionEngine';
 import { calculateStats, parseSafeDate } from '../utils/calculations';
 import { normalizeCategory } from '../utils/format';
-import { Link } from 'react-router-dom';
-import { LogIn, TrendingUp, ShieldCheck, BarChart3, ArrowDown, AlertTriangle, Quote, PieChart, PiggyBank, Lightbulb, Sparkles, Search, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { LogIn, LogOut, BarChart3, AlertTriangle, Quote, PieChart, PiggyBank, Lightbulb, Sparkles, Search, ChevronLeft, ChevronRight, X, Lock, RefreshCw } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useLanguage } from '../hooks/useLanguage';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -60,7 +62,10 @@ const SAMPLE_PUBLIC_TRANSACTIONS = [
 const PublicDashboard = () => {
     const { t, lang, formatCurrency, formatDate, formatCompact } = useLanguage();
     usePageTitle('public.title');
+    const navigate = useNavigate();
 
+    const [user, setUser] = useState(null);
+    const [userSub, setUserSub] = useState(null);
     const [stats, setStats] = useState({
         weeklyExpense: 0,
         monthlyExpense: 0,
@@ -72,8 +77,9 @@ const PublicDashboard = () => {
         monthlyChartDataIncome: Array(12).fill(0)
     });
     const [transactions, setTransactions] = useState([]);
-    const [isDemoMode, setIsDemoMode] = useState(false);
+    const [isDemoMode, setIsDemoMode] = useState(true);
     const [loading, setLoading] = useState(true);
+    const [errorMsg, setErrorMsg] = useState('');
     const [activePeriod, setActivePeriod] = useState('all'); // all | week | month | year
     const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
     const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
@@ -82,26 +88,79 @@ const PublicDashboard = () => {
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 10;
 
-    useEffect(() => {
-        const loadData = async () => {
-            setLoading(true);
-            const data = await fetchPublicTransactions();
-            const refDate = new Date(selectedYear, selectedMonth, 1);
+    const loadDashboardData = useCallback(async (authUser) => {
+        setLoading(true);
+        setErrorMsg('');
+        const refDate = new Date(selectedYear, selectedMonth, 1);
 
-            if (data && data.length > 0) {
-                setTransactions(data);
-                setIsDemoMode(false);
-                setStats(calculateStats(data, refDate));
-            } else {
-                setTransactions(SAMPLE_PUBLIC_TRANSACTIONS);
-                setIsDemoMode(true);
-                setStats(calculateStats(SAMPLE_PUBLIC_TRANSACTIONS, refDate));
-            }
+        if (!authUser) {
+            setTransactions(SAMPLE_PUBLIC_TRANSACTIONS);
+            setIsDemoMode(true);
+            setUserSub(null);
+            setStats(calculateStats(SAMPLE_PUBLIC_TRANSACTIONS, refDate));
             setLoading(false);
-        };
+            return;
+        }
 
-        loadData();
-    }, [selectedMonth, selectedYear]);
+        try {
+            const [data, sub] = await Promise.all([
+                fetchTransactions(),
+                getUserSubscriptionStatus(authUser.id, authUser.email)
+            ]);
+            const safeData = Array.isArray(data) ? data : [];
+            setTransactions(safeData);
+            setIsDemoMode(false);
+            setUserSub(sub);
+            setStats(calculateStats(safeData, refDate));
+        } catch (err) {
+            setErrorMsg(err?.message || t('public.errorLoading'));
+            setTransactions([]);
+        } finally {
+            setLoading(false);
+        }
+    }, [selectedMonth, selectedYear, t]);
+
+    useEffect(() => {
+        let mounted = true;
+        const init = async () => {
+            if (!supabase) {
+                if (mounted) await loadDashboardData(null);
+                return;
+            }
+            const { data: { user: currentUser } } = await supabase.auth.getUser();
+            if (mounted) {
+                setUser(currentUser || null);
+                await loadDashboardData(currentUser || null);
+            }
+        };
+        init();
+
+        if (!supabase) return () => { mounted = false; };
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+            const nextUser = session?.user || null;
+            setUser(nextUser);
+            // Langsung bersihkan data sebelumnya saat logout atau ganti akun
+            setTransactions([]);
+            loadDashboardData(nextUser);
+        });
+
+        return () => {
+            mounted = false;
+            subscription?.unsubscribe();
+        };
+    }, [loadDashboardData]);
+
+    const handleLogout = async () => {
+        if (supabase) {
+            await supabase.auth.signOut();
+        }
+        setUser(null);
+        setUserSub(null);
+        setTransactions([]);
+        navigate('/dashboard-publik');
+    };
+
+    const isFreeUser = Boolean(user && (!userSub || userSub.plan_code === 'FREE' || userSub.subscription_status !== 'ACTIVE'));
 
     const monthShortLabels = useMemo(() => MONTH_SHORT[lang] || MONTH_SHORT.id, [lang]);
     const monthFullLabels = useMemo(() => MONTH_NAMES[lang] || MONTH_NAMES.id, [lang]);
@@ -171,9 +230,7 @@ const PublicDashboard = () => {
         }
     }), [formatCurrency, formatCompact]);
 
-    const scrollToStats = () => {
-        document.getElementById('stats-section')?.scrollIntoView({ behavior: 'smooth' });
-    };
+
 
     const getFinancialHealth = (income, expense) => {
         if (income === 0) return { status: 'neutral', message: '' };
@@ -187,11 +244,18 @@ const PublicDashboard = () => {
     const monthlyHealth = getFinancialHealth(stats.monthlyIncome, stats.monthlyExpense);
 
     const filteredTransactions = useMemo(() => {
+        const now = new Date();
+        const thirtyDaysAgo = new Date(now);
+        thirtyDaysAgo.setDate(now.getDate() - 30);
+        thirtyDaysAgo.setHours(0, 0, 0, 0);
+
         return transactions.filter(tItem => {
             const tDate = parseSafeDate(tItem.date);
             const tMonth = tDate.getMonth();
             const tYear = tDate.getFullYear();
-            const now = new Date();
+
+            // Paket Free hanya bisa melihat riwayat 30 hari terakhir
+            if (isFreeUser && tDate < thirtyDaysAgo) return false;
 
             let matchesPeriod = true;
             if (activePeriod === 'week') {
@@ -218,7 +282,21 @@ const PublicDashboard = () => {
 
             return true;
         });
-    }, [transactions, activePeriod, selectedMonth, selectedYear, typeFilter, searchQuery]);
+    }, [transactions, activePeriod, selectedMonth, selectedYear, typeFilter, searchQuery, isFreeUser]);
+
+    const periodSummary = useMemo(() => {
+        const inc = filteredTransactions.filter(tItem => tItem.type === 'pemasukan').reduce((acc, tItem) => acc + Number(tItem.amount || 0), 0);
+        const exp = filteredTransactions.filter(tItem => tItem.type === 'pengeluaran').reduce((acc, tItem) => acc + Number(tItem.amount || 0), 0);
+        return { income: inc, expense: exp, count: filteredTransactions.length };
+    }, [filteredTransactions]);
+
+    const weeklyCount = useMemo(() => {
+        const now = new Date();
+        const oneWeekAgo = new Date(now);
+        oneWeekAgo.setDate(now.getDate() - 7);
+        oneWeekAgo.setHours(0, 0, 0, 0);
+        return transactions.filter(tItem => parseSafeDate(tItem.date) >= oneWeekAgo).length;
+    }, [transactions]);
 
     const totalPages = Math.max(1, Math.ceil(filteredTransactions.length / itemsPerPage));
     const safePage = currentPage > totalPages ? 1 : currentPage;
@@ -334,29 +412,35 @@ const PublicDashboard = () => {
                         </Link>
                         <div className="flex items-center gap-2 sm:gap-3">
                             <Link to="/" className="text-gray-600 hover:text-blue-600 text-xs sm:text-sm font-medium px-2.5 py-1.5 rounded-lg hover:bg-gray-50 transition">
-                                Beranda
-                            </Link>
-                            <button onClick={scrollToStats} className="hidden sm:inline-block text-gray-700 hover:text-blue-600 text-sm font-medium transition cursor-pointer">
-                                {t('public.title')}
-                            </button>
-                            <Link to="/pricing" className="text-amber-600 hover:text-amber-700 text-xs sm:text-sm font-bold transition flex items-center gap-1">
-                                <Sparkles className="w-4 h-4 text-amber-500" />
-                                <span className="hidden sm:inline">{t('nav.upgradePremium')}</span>
+                                {t('public.homeNav')}
                             </Link>
                             <LanguageSwitcher variant="header" />
-                            <Link
-                                to="/register"
-                                className="hidden sm:inline-flex items-center text-xs font-semibold text-blue-600 hover:text-blue-700 px-3 py-1.5 rounded-full border border-blue-200 hover:bg-blue-50 transition"
-                            >
-                                {t('home.register')}
-                            </Link>
-                            <Link
-                                to="/login"
-                                className="flex items-center gap-1.5 text-xs sm:text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 px-3.5 py-1.5 rounded-full transition shadow-xs shadow-blue-500/20"
-                            >
-                                <LogIn className="w-3.5 h-3.5" />
-                                <span>{t('public.loginAdmin')}</span>
-                            </Link>
+                            {user ? (
+                                <button
+                                    type="button"
+                                    onClick={handleLogout}
+                                    className="flex items-center gap-1.5 text-xs sm:text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 px-3.5 py-1.5 rounded-full transition shadow-xs cursor-pointer"
+                                >
+                                    <LogOut className="w-3.5 h-3.5" />
+                                    <span>{t('public.logout')}</span>
+                                </button>
+                            ) : (
+                                <>
+                                    <Link
+                                        to="/login"
+                                        className="flex items-center gap-1.5 text-xs sm:text-sm font-medium text-gray-700 hover:text-gray-900 px-3 py-1.5 rounded-full border border-gray-200 hover:bg-gray-50 transition"
+                                    >
+                                        <LogIn className="w-3.5 h-3.5" />
+                                        <span>{t('home.login')}</span>
+                                    </Link>
+                                    <Link
+                                        to="/register"
+                                        className="hidden sm:inline-flex items-center text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 px-3.5 py-1.5 rounded-full transition shadow-xs shadow-blue-500/20"
+                                    >
+                                        {t('home.register')}
+                                    </Link>
+                                </>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -384,24 +468,40 @@ const PublicDashboard = () => {
                             </p>
 
                             {isDemoMode ? (
-                                <div className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-blue-50 border border-blue-200 rounded-full text-xs text-blue-700 font-medium">
-                                    <Sparkles className="w-3.5 h-3.5 text-blue-600 animate-pulse" />
-                                    <span>Pratinjau Simulasi Transparansi.</span>
-                                    <Link to="/register" className="font-bold underline text-blue-800 hover:text-blue-900 ml-1">
-                                        Mulai Catat Keuangan Anda
+                                <div className="mt-4 inline-flex flex-wrap items-center justify-center gap-2 px-4 py-2 bg-amber-50 border border-amber-200 rounded-full text-xs text-amber-800 font-medium">
+                                    <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                                    <span className="font-bold">{t('public.demoLabel')}</span>
+                                    <span>• {t('public.demoDesc')}</span>
+                                    <Link to="/login" className="font-bold underline text-blue-700 hover:text-blue-900 ml-1">
+                                        {t('home.login')}
+                                    </Link>
+                                    <span>/</span>
+                                    <Link to="/register" className="font-bold underline text-blue-700 hover:text-blue-900">
+                                        {t('home.register')}
                                     </Link>
                                 </div>
                             ) : (
                                 <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-xs font-semibold text-gray-500">
                                     <span className="bg-white px-3 py-1.5 rounded-full border border-gray-200 shadow-2xs">
-                                        Total: <strong className="text-gray-900">{transactions.length}</strong> transaksi publik
+                                        {t('public.totalLabel')}: <strong className="text-gray-900">{transactions.length}</strong> {t('records')}
                                     </span>
                                     <span className="bg-white px-3 py-1.5 rounded-full border border-gray-200 shadow-2xs">
-                                        Status: <strong className="text-emerald-600 font-bold">● Terhubung Supabase</strong>
+                                        {user?.email}
                                     </span>
-                                    <span className="bg-white px-3 py-1.5 rounded-full border border-gray-200 shadow-2xs">
-                                        Akses: <strong className="text-blue-600">Publik (Tanpa Login)</strong>
-                                    </span>
+                                </div>
+                            )}
+
+                            {errorMsg && (
+                                <div className="mt-4 max-w-xl mx-auto p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between gap-2">
+                                    <span>{errorMsg}</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => loadDashboardData(user)}
+                                        className="inline-flex items-center gap-1 font-bold underline cursor-pointer"
+                                    >
+                                        <RefreshCw className="w-3 h-3" />
+                                        {t('public.retry')}
+                                    </button>
                                 </div>
                             )}
                         </motion.div>
@@ -453,7 +553,7 @@ const PublicDashboard = () => {
                             {/* Custom Month/Year Dropdowns */}
                             <div className="flex flex-col sm:flex-row justify-center items-center gap-4 bg-white p-6 rounded-2xl border-2 border-blue-50 shadow-sm max-w-xl mx-auto w-full">
                                 <div className="flex items-center gap-2 mb-2 sm:mb-0">
-                                    <span className="text-blue-600 font-bold text-xs uppercase tracking-wider">{t('search')}:</span>
+                                    <span className="text-blue-600 font-bold text-xs uppercase tracking-wider">{t('public.filterLabel')}:</span>
                                 </div>
                                 <div className="flex-1 w-full">
                                     <label htmlFor="select-month" className="block text-[10px] font-bold text-gray-700 uppercase mb-1 ml-1">{t('period.month')}</label>
@@ -554,7 +654,7 @@ const PublicDashboard = () => {
                                     </div>
                                 </div>
                                 <div className="mt-4 text-gray-400 text-xs">
-                                    7 {t('records')}
+                                    {weeklyCount} {t('records')}
                                 </div>
                             </div>
 
@@ -607,13 +707,31 @@ const PublicDashboard = () => {
                         </div>
 
                         {/* Chart Section Grid */}
+                        {isFreeUser ? (
+                            <div className="bg-white p-8 rounded-3xl shadow-sm border border-gray-200 text-center">
+                                <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto mb-3">
+                                    <Lock className="w-6 h-6" />
+                                </div>
+                                <h3 className="text-lg font-bold text-gray-900 mb-1">{t('public.chartsLockedTitle')}</h3>
+                                <p className="text-sm text-gray-500 max-w-md mx-auto mb-4">{t('public.chartsLockedDesc')}</p>
+                                <Link
+                                    to="/pricing"
+                                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs transition shadow-xs"
+                                >
+                                    <Sparkles className="w-4 h-4" />
+                                    <span>{t('nav.upgradePremium')}</span>
+                                </Link>
+                            </div>
+                        ) : (
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                             {/* Bar Chart (Income vs Expense) */}
                             <div className="lg:col-span-2 bg-white p-8 rounded-3xl shadow-lg border border-gray-100">
                                 <div className="flex justify-between items-end mb-8">
                                     <div>
                                         <h3 className="text-xl font-bold text-gray-900">{t('public.chartTitle', { year: selectedYear })}</h3>
-                                        <p className="text-gray-500 text-sm mt-1">{t('public.heroSubtitle')}</p>
+                                        <p className="text-gray-500 text-sm mt-1">
+                                            {t('public.chartSubtitle')} ({periodSummary.count} {t('records')})
+                                        </p>
                                     </div>
                                 </div>
                                 <div className="h-80 w-full">
@@ -629,7 +747,7 @@ const PublicDashboard = () => {
                             <div className="bg-white p-8 rounded-3xl shadow-lg border border-gray-100">
                                 <div className="mb-8">
                                     <h3 className="text-xl font-bold text-gray-900">{t('public.categoryBreakdown')}</h3>
-                                    <p className="text-gray-500 text-sm mt-1">{t('transactions.category')}</p>
+                                    <p className="text-gray-500 text-sm mt-1">{t('public.categorySubtitle')}</p>
                                 </div>
                                 <div className="h-64 w-full flex items-center justify-center">
                                     {loading ? (
@@ -640,6 +758,7 @@ const PublicDashboard = () => {
                                 </div>
                             </div>
                         </div>
+                        )}
 
                         {/* Recent Transactions Section */}
                         <div className="mt-12 bg-white rounded-3xl shadow-lg border border-gray-100 overflow-hidden">

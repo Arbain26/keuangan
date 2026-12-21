@@ -9,7 +9,7 @@ import {
     deleteAllTransactions 
 } from '../lib/api';
 import { 
-    Trash2, Upload, Award, Printer, Download, Target 
+    Trash2, Upload, Award, Printer, Download, Target, Lock, Sparkles 
 } from 'lucide-react';
 import { formatDate, normalizeCategory, formatNumberInput } from '../utils/format';
 import { scanReceiptImage } from '../utils/receiptScanner';
@@ -120,9 +120,10 @@ const AdminDashboard = () => {
 
     // Auth & Subscription States
     const [user, setUser] = useState(null);
-    const [_userSub, setUserSub] = useState(null);
+    const [userSub, setUserSub] = useState(null);
     const [_usageLimits, setUsageLimits] = useState(DEFAULT_LIMITS);
     const [_plans, setPlans] = useState(DEFAULT_PLANS);
+    const isFreeUser = Boolean(user && !isSuperAdmin(user.email) && (!userSub || userSub.plan_code === 'FREE' || userSub.subscription_status !== 'ACTIVE'));
     const [allSubscriptions, setAllSubscriptions] = useState([]);
     const [allOrders, setAllOrders] = useState([]);
     const [isConfirmingOrder, setIsConfirmingOrder] = useState(null);
@@ -261,6 +262,11 @@ const AdminDashboard = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
         
+        if (isFreeUser && isCustomCategory) {
+            showToast('Kategori kustom hanya tersedia untuk pengguna Premium.', 'error');
+            return;
+        }
+
         const rawDigits = Number(formData.amount.toString().replace(/\D/g, '')) || 0;
         const amountCleaned = currency === 'USD' ? Math.round(rawDigits * exchangeRate) : rawDigits;
 
@@ -997,17 +1003,34 @@ const AdminDashboard = () => {
                                                     displayCurrency={displayCurrency}
                                                 />
 
-                                                <DashboardCharts
-                                                    chartOptions={chartOptions}
-                                                    chartData={chartData}
-                                                    categoryChartOptions={categoryChartOptions}
-                                                    categoryChartData={categoryChartData}
-                                                    topCategories={topCategories}
-                                                    totalExpenseAmount={totalExpenseAmount}
-                                                    colorPalette={colorPalette}
-                                                    currency={currency}
-                                                    displayCurrency={displayCurrency}
-                                                />
+                                                {isFreeUser ? (
+                                                    <div className="bg-white p-8 rounded-2xl border border-gray-200 text-center">
+                                                        <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto mb-3">
+                                                            <Lock className="w-6 h-6" />
+                                                        </div>
+                                                        <h3 className="text-base font-bold text-gray-900 mb-1">{t('public.chartsLockedTitle')}</h3>
+                                                        <p className="text-xs text-gray-500 max-w-md mx-auto mb-4">{t('public.chartsLockedDesc')}</p>
+                                                        <a
+                                                            href="/pricing"
+                                                            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs transition shadow-xs"
+                                                        >
+                                                            <Sparkles className="w-4 h-4" />
+                                                            <span>{t('nav.upgradePremium')}</span>
+                                                        </a>
+                                                    </div>
+                                                ) : (
+                                                    <DashboardCharts
+                                                        chartOptions={chartOptions}
+                                                        chartData={chartData}
+                                                        categoryChartOptions={categoryChartOptions}
+                                                        categoryChartData={categoryChartData}
+                                                        topCategories={topCategories}
+                                                        totalExpenseAmount={totalExpenseAmount}
+                                                        colorPalette={colorPalette}
+                                                        currency={currency}
+                                                        displayCurrency={displayCurrency}
+                                                    />
+                                                )}
 
                                                 {/* Monthly Budget Widget */}
                                                 <motion.div

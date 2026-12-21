@@ -1,45 +1,37 @@
 import { supabase } from './supabaseClient';
 
-export const fetchPublicTransactions = async () => {
+export const fetchTransactions = async () => {
     try {
-        const { data, error } = await supabase
-            .from('transactions')
-            .select('*')
-            .order('date', { ascending: false });
-
-        if (error) throw error;
-        return data || [];
-    } catch (error) {
-        console.error('Error fetching public transactions:', error.message);
-        return [];
-    }
-};
-
-export const fetchTransactions = async (options = {}) => {
-    try {
-        if (options?.isPublic) {
-            return await fetchPublicTransactions();
-        }
-
         const { data: userData } = await supabase.auth.getUser();
         const userId = userData?.user?.id;
-        
-        // Jika belum login, fallback ambil transaksi publik agar tampilan publik tidak kosong
-        if (!userId) {
-            return await fetchPublicTransactions();
+
+        if (!userId) return [];
+
+        // Ambil semua baris milik user dengan pagination agar tidak terpotong batas 1000 baris Supabase
+        const pageSize = 1000;
+        let allData = [];
+        let from = 0;
+
+        while (true) {
+            const { data, error } = await supabase
+                .from('transactions')
+                .select('*')
+                .eq('user_id', userId)
+                .order('date', { ascending: false })
+                .range(from, from + pageSize - 1);
+
+            if (error) throw error;
+            if (!data || data.length === 0) break;
+
+            allData = allData.concat(data);
+            if (data.length < pageSize) break;
+            from += pageSize;
         }
 
-        const { data, error } = await supabase
-            .from('transactions')
-            .select('*')
-            .eq('user_id', userId) // Filter hanya milik user ini
-            .order('date', { ascending: false });
-
-        if (error) throw error;
-        return data || [];
+        return allData;
     } catch (error) {
         console.error('Error fetching transactions:', error.message);
-        return [];
+        throw error;
     }
 };
 

@@ -54,9 +54,9 @@ export const DEFAULT_PLANS = [
 ];
 
 export const DEFAULT_LIMITS = {
-    free_max_transactions_monthly: 100,
-    free_max_exports_monthly: 5,
-    free_max_analytics_monthly: 3
+    free_max_transactions_monthly: 30,
+    free_max_exports_monthly: 0,
+    free_max_analytics_monthly: 0
 };
 
 // 1. Fetch Plan configurations from Database (or default fallback)
@@ -138,15 +138,7 @@ export const getUserSubscriptionStatus = async (userId, userEmail = null) => {
             }
         }
 
-        // LocalStorage fallback if DB table not created yet or empty
-        if (!subData) {
-            const localSub = localStorage.getItem(`local_sub_${userId}`);
-            if (localSub) {
-                try {
-                    subData = JSON.parse(localSub);
-                } catch (e) { /* ignore */ }
-            }
-        }
+        // Tidak ada fallback localStorage agar status paket tidak bisa dimanipulasi dari frontend
 
         if (!subData) {
             return {
