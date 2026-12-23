@@ -168,8 +168,13 @@ const id = {
   public: {
     title: 'Dashboard',
     homeNav: 'Beranda',
+    demoNav: 'Demo',
+    myDashboard: 'Dashboard Saya',
+    updatedAt: 'Diperbarui',
+    allCategories: 'Semua Kategori',
     logout: 'Keluar',
-    demoLabel: 'Demo',
+    demoLabel: 'Data contoh',
+    personalReport: 'Laporan pribadi Anda',
     demoDesc: 'Anda melihat data contoh. Masuk untuk melihat data pribadi Anda.',
     totalLabel: 'Total',
     retry: 'Coba Lagi',
@@ -472,7 +477,7 @@ const id = {
     badge: 'Aplikasi Catatan Keuangan Pribadi & Usaha',
     heroTitle1: 'Kelola Keuangan Harian',
     heroTitle2: 'Lebih Rapi & Praktis.',
-    heroSubtitle: 'Catat pemasukan, pengeluaran, pantau anggaran dan lihat grafik arus kas secara otomatis. Sederhana, aman, dan mudah digunakan.',
+    heroSubtitle: 'Catat pemasukan dan pengeluaran, atur anggaran, lalu lihat arus kas Anda dalam grafik otomatis.',
     ctaStart: 'Mulai Sekarang — Gratis',
     ctaLogin: 'Masuk ke Akun',
     trustEncryption: 'Enkripsi Aman',
@@ -617,11 +622,11 @@ const id = {
 
   // ── Pricing Preview ──
   pricing: {
-    freeSubtitle: 'Pencatatan keuangan dasar tanpa biaya',
+    freeSubtitle: 'Gratis selama 3 bulan, maks. 30 transaksi/bulan',
     monthlySubtitle: 'Akses penuh semua fitur selama 1 bulan',
     yearlySubtitle: 'Hemat lebih banyak untuk akses 1 tahun penuh',
     lifetimeSubtitle: 'Bayar sekali untuk akses penuh selamanya',
-    forever: 'Selamanya',
+    forever: 'Selama 3 bulan',
     perYear: 'tahun',
     oncePay: 'Sekali bayar',
     bestValue: 'Paling Hemat',
@@ -788,8 +793,13 @@ const en = {
   public: {
     title: 'Dashboard',
     homeNav: 'Home',
+    demoNav: 'Demo',
+    myDashboard: 'My Dashboard',
+    updatedAt: 'Updated',
+    allCategories: 'All Categories',
     logout: 'Logout',
-    demoLabel: 'Demo',
+    demoLabel: 'Sample data',
+    personalReport: 'Your personal report',
     demoDesc: 'You are viewing sample data. Sign in to view your personal data.',
     totalLabel: 'Total',
     retry: 'Retry',
@@ -1224,11 +1234,11 @@ const en = {
 
   // ── Pricing Preview ──
   pricing: {
-    freeSubtitle: 'Basic financial tracking with zero cost',
+    freeSubtitle: 'Free for 3 months, up to 30 transactions/month',
     monthlySubtitle: 'Full access to all features for 1 month',
     yearlySubtitle: 'Save more with a full 1-year subscription',
     lifetimeSubtitle: 'Pay once for full lifetime access',
-    forever: 'Forever',
+    forever: 'For 3 months',
     perYear: 'year',
     oncePay: 'One-time',
     bestValue: 'Best Value',

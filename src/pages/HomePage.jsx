@@ -12,7 +12,7 @@ import { fetchPlans, getUserSubscriptionStatus, DEFAULT_PLANS } from '../utils/s
 import { PricingSection } from '../components/PricingSection';
 import { useLanguage } from '../hooks/useLanguage';
 import { usePageTitle } from '../hooks/usePageTitle';
-import LanguageSwitcher from '../components/LanguageSwitcher';
+import { PublicNavbar } from '../components/PublicNavbar';
 
 // ─── Animated Counter ────────────────────────────────────
 const AnimatedCounter = ({ end, suffix = '', prefix = '', duration = 2000 }) => {
@@ -95,8 +95,6 @@ const HomePage = () => {
   const navigate = useNavigate();
 
   const [openFAQ, setOpenFAQ] = useState(null);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const [user, setUser] = useState(null);
   const [userSub, setUserSub] = useState(null);
   const [plans, setPlans] = useState(DEFAULT_PLANS);
@@ -119,12 +117,6 @@ const HomePage = () => {
     };
     loadPlansAndAuth();
     return () => { isMounted = false; };
-  }, []);
-
-  useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 20);
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
   const faqs = [
@@ -150,110 +142,18 @@ const HomePage = () => {
     { name: t('home.testimonial3Name'), role: t('home.testimonial3Role'), text: t('home.testimonial3Text'), rating: 5 },
   ];
 
-  const scrollTo = (id) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-    setMobileMenuOpen(false);
+  const handleLogout = async () => {
+    if (supabase) await supabase.auth.signOut();
+    setUser(null);
+    setUserSub(null);
   };
 
   return (
     <div className="min-h-screen bg-white text-gray-900 font-sans selection:bg-blue-100 selection:text-blue-900">
-      {/* ─── NAVBAR ──────────────────────────────────────── */}
-      <nav className={`fixed w-full z-50 transition-all duration-300 ${scrolled ? 'bg-white/95 backdrop-blur-md border-b border-gray-200/80 shadow-xs' : 'bg-white/80 backdrop-blur-xs border-b border-gray-100'}`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16 lg:h-20 items-center">
-            {/* Logo */}
-            <Link to="/" className="flex items-center gap-3 group">
-              <img
-                src="/logo.jpg"
-                alt="Logo Keuangan"
-                width="40"
-                height="40"
-                className="w-10 h-10 rounded-xl object-cover ring-1 ring-gray-200 shadow-xs group-hover:scale-105 transition-transform"
-              />
-              <span className="text-xl font-bold tracking-tight text-gray-900">
-                {t('appName')}
-              </span>
-            </Link>
-
-            {/* Desktop Nav */}
-            <div className="hidden md:flex items-center gap-6">
-              <button onClick={() => scrollTo('features')} className="text-gray-600 hover:text-blue-600 text-sm font-medium transition-colors cursor-pointer">{t('home.navFeatures')}</button>
-              <button onClick={() => scrollTo('how-it-works')} className="text-gray-600 hover:text-blue-600 text-sm font-medium transition-colors cursor-pointer">{t('home.navHowItWorks')}</button>
-              <button onClick={() => scrollTo('pricing')} className="text-gray-600 hover:text-blue-600 text-sm font-medium transition-colors cursor-pointer">{t('home.navPricing')}</button>
-              <button onClick={() => scrollTo('testimonials')} className="text-gray-600 hover:text-blue-600 text-sm font-medium transition-colors cursor-pointer">{t('home.navTestimonials')}</button>
-              <button onClick={() => scrollTo('faq')} className="text-gray-600 hover:text-blue-600 text-sm font-medium transition-colors cursor-pointer">{t('home.navFaq')}</button>
-              <Link to="/dashboard-publik" className="text-blue-600 hover:text-blue-700 text-sm font-semibold transition-colors flex items-center gap-1.5 bg-blue-50/80 hover:bg-blue-100/80 px-3 py-1.5 rounded-xl border border-blue-200/80 shadow-2xs">
-                <BarChart3 className="w-4 h-4 text-blue-600" />
-                <span>{t('home.navPublicDashboard')}</span>
-              </Link>
-            </div>
-
-            {/* Desktop CTA */}
-            <div className="hidden md:flex items-center gap-3">
-              <LanguageSwitcher variant="header" />
-              <Link
-                to="/login"
-                className="text-gray-700 hover:text-gray-900 text-sm font-medium px-4 py-2 rounded-xl hover:bg-gray-100 transition-all"
-              >
-                {t('home.login')}
-              </Link>
-              <Link
-                to="/register"
-                className="text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 px-5 py-2.5 rounded-xl shadow-xs hover:shadow transition-all inline-flex items-center gap-1.5 active:scale-98"
-              >
-                {t('home.register')}
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-
-            {/* Mobile Menu Toggle */}
-            <div className="flex items-center gap-2 md:hidden">
-              <LanguageSwitcher variant="minimal" />
-              <button
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="p-2 text-gray-600 hover:text-gray-900 rounded-lg hover:bg-gray-100 transition cursor-pointer"
-                aria-label="Toggle menu"
-              >
-                {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Mobile Menu */}
-        <AnimatePresence>
-          {mobileMenuOpen && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="md:hidden bg-white border-t border-gray-200 shadow-lg"
-            >
-              <div className="px-4 py-6 space-y-2">
-                <button onClick={() => scrollTo('features')} className="block w-full text-left px-4 py-2.5 text-gray-700 hover:bg-gray-50 rounded-lg transition font-medium">{t('home.navFeatures')}</button>
-                <button onClick={() => scrollTo('how-it-works')} className="block w-full text-left px-4 py-2.5 text-gray-700 hover:bg-gray-50 rounded-lg transition font-medium">{t('home.navHowItWorks')}</button>
-                <button onClick={() => scrollTo('pricing')} className="block w-full text-left px-4 py-2.5 text-gray-700 hover:bg-gray-50 rounded-lg transition font-medium">{t('home.navPricing')}</button>
-                <button onClick={() => scrollTo('testimonials')} className="block w-full text-left px-4 py-2.5 text-gray-700 hover:bg-gray-50 rounded-lg transition font-medium">{t('home.navTestimonials')}</button>
-                <button onClick={() => scrollTo('faq')} className="block w-full text-left px-4 py-2.5 text-gray-700 hover:bg-gray-50 rounded-lg transition font-medium">{t('home.navFaq')}</button>
-                <Link to="/dashboard-publik" className="flex items-center gap-2 w-full text-left px-4 py-2.5 text-blue-600 bg-blue-50 rounded-lg font-semibold transition">
-                  <BarChart3 className="w-4 h-4 text-blue-600" />
-                  <span>{t('home.navPublicDashboard')}</span>
-                </Link>
-                <div className="pt-4 border-t border-gray-100 flex flex-col gap-2">
-                  <div className="py-2 flex justify-center">
-                    <LanguageSwitcher variant="pill" />
-                  </div>
-                  <Link to="/login" className="block text-center px-4 py-2.5 text-gray-700 hover:bg-gray-50 rounded-lg font-medium border border-gray-200">{t('home.login')}</Link>
-                  <Link to="/register" className="block text-center px-4 py-2.5 bg-blue-600 text-white font-semibold rounded-lg shadow-xs">{t('home.register')}</Link>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </nav>
+      <PublicNavbar user={user} onLogout={handleLogout} />
 
       {/* ─── HERO SECTION ────────────────────────────────── */}
-      <section className="relative pt-32 pb-20 md:pt-40 md:pb-28 overflow-hidden bg-gradient-to-b from-blue-50/40 via-white to-white">
+      <section className="relative pt-24 pb-16 md:pt-28 md:pb-20 overflow-hidden bg-gradient-to-b from-blue-50/40 via-white to-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 w-full">
           <div className="text-center max-w-3xl mx-auto">
             {/* Badge */}
@@ -300,7 +200,7 @@ const HomePage = () => {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.3 }}
-              className="flex flex-col sm:flex-row justify-center gap-3 sm:gap-4"
+              className="flex flex-col sm:flex-row justify-center items-center gap-4"
             >
               <Link
                 to="/register"
@@ -312,18 +212,10 @@ const HomePage = () => {
 
               <Link
                 to="/dashboard-publik"
-                className="inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl text-base font-semibold bg-white border border-blue-200 text-blue-700 hover:bg-blue-50/70 transition-all active:scale-98 shadow-xs"
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 text-base font-semibold text-blue-700 hover:text-blue-800 underline underline-offset-4 transition-all"
               >
                 <BarChart3 className="w-5 h-5 text-blue-600" />
-                <span>{t('home.navPublicDashboard')}</span>
-              </Link>
-
-              <Link
-                to="/login"
-                className="inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl text-base font-semibold border border-gray-300 text-gray-700 hover:text-gray-900 hover:bg-gray-50 transition-all active:scale-98"
-              >
-                {t('home.ctaLogin')}
-                <ChevronRight className="w-5 h-5 text-gray-400" />
+                <span>{user ? t('public.myDashboard') : t('home.viewDemo')}</span>
               </Link>
             </motion.div>
 
