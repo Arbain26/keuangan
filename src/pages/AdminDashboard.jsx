@@ -29,6 +29,7 @@ import {
 } from '../utils/planPolicy';
 import { 
     getUserSubscriptionStatus, 
+    recordUserLoginOrRegister,
     checkFeatureAccess, 
     consumeFeatureQuota,
     fetchHistorySummary,
@@ -232,6 +233,7 @@ const AdminDashboard = () => {
                 return;
             }
             setUser(authUser);
+            await recordUserLoginOrRegister(authUser);
             setProfileData({
                 email: authUser.email || '',
                 fullName: authUser.user_metadata?.full_name || '',

@@ -5,6 +5,7 @@ import { recordUserLoginOrRegister } from '../utils/subscriptionEngine';
 import { Lock, Mail, ArrowRight, LayoutDashboard, AlertCircle, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import { useLanguage } from '../hooks/useLanguage';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { GoogleAuthButton } from '../components/auth/GoogleAuthButton';
 
 const Register = () => {
     const { t } = useLanguage();
@@ -176,6 +177,19 @@ const Register = () => {
                             {!loading && <ArrowRight className="ml-2 w-4 h-4 group-hover:translate-x-1 transition-transform" />}
                         </button>
                     </form>
+
+                    <div className="my-5 flex items-center gap-3">
+                        <div className="flex-1 h-px bg-gray-200" />
+                        <span className="text-xs font-medium text-gray-500">atau</span>
+                        <div className="flex-1 h-px bg-gray-200" />
+                    </div>
+
+                    <GoogleAuthButton
+                        redirectTo="/admin"
+                        label="Daftar dengan Google"
+                        onError={setError}
+                        disabled={loading || !!successMessage}
+                    />
 
                     <div className="mt-8 pt-6 border-t border-gray-100 space-y-4 text-center">
                         <p className="text-sm text-gray-700">
