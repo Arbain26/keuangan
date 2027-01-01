@@ -4,6 +4,65 @@
 
 @layer base {
   body {
-    @apply bg-white text-gray-900;
+    @apply bg-white text-gray-900 transition-colors duration-200;
   }
+
+  html.dark body {
+    @apply bg-slate-950 text-slate-100;
+  }
+}
+
+html.dark .public-dark-scope {
+  background-color: #020617;
+  background-image: none !important;
+  color: #f1f5f9;
+}
+
+html.dark .public-dark-scope section,
+html.dark .public-dark-scope footer {
+  background-image: none !important;
+}
+
+html.dark .public-dark-scope .bg-white,
+html.dark .public-dark-scope .bg-white\/95,
+html.dark .public-dark-scope .bg-white\/85,
+html.dark .public-dark-scope .bg-white\/80 {
+  background-color: #0f172a !important;
+}
+
+html.dark .public-dark-scope .bg-gray-50,
+html.dark .public-dark-scope .bg-gray-50\/80,
+html.dark .public-dark-scope .bg-gray-50\/70,
+html.dark .public-dark-scope .bg-gray-50\/60,
+html.dark .public-dark-scope .bg-gray-50\/50,
+html.dark .public-dark-scope .bg-gray-50\/40,
+html.dark .public-dark-scope .bg-gray-100 {
+  background-color: #1e293b !important;
+}
+
+html.dark .public-dark-scope .border-gray-100,
+html.dark .public-dark-scope .border-gray-200,
+html.dark .public-dark-scope .border-gray-200\/80,
+html.dark .public-dark-scope .border-gray-200\/70,
+html.dark .public-dark-scope .border-gray-300 {
+  border-color: #1e293b !important;
+}
+
+html.dark .public-dark-scope .divide-gray-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #1e293b !important;
+}
+
+html.dark .public-dark-scope .text-gray-900,
+html.dark .public-dark-scope .text-slate-900,
+html.dark .public-dark-scope .text-gray-800 {
+  color: #f8fafc !important;
+}
+
+html.dark .public-dark-scope .text-gray-700,
+html.dark .public-dark-scope .text-gray-600 {
+  color: #cbd5e1 !important;
+}
+
+html.dark .public-dark-scope .text-gray-500 {
+  color: #94a3b8 !important;
 }

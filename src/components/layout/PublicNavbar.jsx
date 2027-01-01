@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Menu, X } from 'lucide-react';
+import { ArrowRight, Menu, X, Moon, Sun } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { useDarkMode } from '../../hooks/useDarkMode';
 
 /**
  * Shared navigation bar for all public pages (HomePage, PublicDashboard, PricingPage).
@@ -9,6 +10,7 @@ import { cn } from '../../lib/utils';
 export function PublicNavbar({ user = null }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { isDark, toggleDarkMode } = useDarkMode();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -35,8 +37,8 @@ export function PublicNavbar({ user = null }) {
       className={cn(
         'fixed top-0 left-0 w-full z-50 transition-all duration-300 border-b',
         scrolled
-          ? 'bg-white/95 backdrop-blur-md border-gray-200/80 shadow-sm'
-          : 'bg-white/85 backdrop-blur-sm border-gray-100'
+          ? 'bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-gray-200/80 dark:border-slate-800 shadow-sm'
+          : 'bg-white/85 dark:bg-slate-950/85 backdrop-blur-sm border-gray-100 dark:border-slate-800'
       )}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -51,7 +53,7 @@ export function PublicNavbar({ user = null }) {
               decoding="async"
               className="w-9 h-9 rounded-xl object-cover ring-1 ring-gray-200 shadow-sm group-hover:scale-105 transition-transform"
             />
-            <span className="text-lg sm:text-xl font-bold tracking-tight text-gray-900">
+            <span className="text-lg sm:text-xl font-bold tracking-tight text-gray-900 dark:text-white">
               Keuangan
             </span>
           </Link>
@@ -97,12 +99,21 @@ export function PublicNavbar({ user = null }) {
                 isPublicDashboard ? 'text-blue-600 font-semibold' : 'text-gray-600 hover:text-blue-600'
               )}
             >
-              Dashboard Publik
+              Laporan Keuangan
             </Link>
           </div>
 
           {/* Desktop CTA */}
-          <div className="hidden lg:flex items-center gap-3 shrink-0">
+          <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={toggleDarkMode}
+              aria-label={isDark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
+              title={isDark ? 'Mode Terang' : 'Mode Gelap'}
+              className="p-2 rounded-xl border border-gray-200 dark:border-slate-700 text-gray-600 dark:text-amber-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition"
+            >
+              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
             {user ? (
               <Link
                 to="/admin"
@@ -130,21 +141,32 @@ export function PublicNavbar({ user = null }) {
             )}
           </div>
 
-          {/* Mobile Menu Toggle */}
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="lg:hidden p-2 text-gray-600 hover:text-gray-900 rounded-lg hover:bg-gray-100 transition cursor-pointer"
-            aria-label="Toggle menu"
-          >
-            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-          </button>
+          {/* Mobile Actions */}
+          <div className="flex items-center gap-1.5 lg:hidden">
+            <button
+              type="button"
+              onClick={toggleDarkMode}
+              aria-label={isDark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
+              title={isDark ? 'Mode Terang' : 'Mode Gelap'}
+              className="p-2 rounded-lg text-gray-600 dark:text-amber-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition"
+            >
+              {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="p-2 text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-white rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              aria-label="Toggle menu"
+            >
+              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Mobile Menu */}
       {mobileMenuOpen && (
-        <div className="lg:hidden bg-white border-t border-gray-200 shadow-lg max-h-[calc(100vh-4rem)] overflow-y-auto">
+        <div className="lg:hidden bg-white dark:bg-slate-950 border-t border-gray-200 dark:border-slate-800 shadow-lg max-h-[calc(100vh-4rem)] overflow-y-auto">
           <div className="px-4 py-4 space-y-1.5">
             <Link
               to="/"
@@ -182,7 +204,7 @@ export function PublicNavbar({ user = null }) {
                 isPublicDashboard ? 'text-blue-600 font-semibold' : 'text-gray-700'
               )}
             >
-              Dashboard Publik
+              Laporan Keuangan
             </Link>
 
             <div className="pt-3 mt-2 border-t border-gray-100 flex flex-col gap-2">

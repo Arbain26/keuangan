@@ -317,7 +317,7 @@ const PublicDashboard = () => {
     };
 
     return (
-        <div className="min-h-screen bg-white text-gray-900 font-sans">
+        <div className="public-dark-scope min-h-screen bg-white text-gray-900 font-sans transition-colors duration-200">
             {/* Shared Consistent Navbar */}
             <PublicNavbar />
 
@@ -336,31 +336,19 @@ const PublicDashboard = () => {
                                 {t('home.badge')}
                             </span>
                             <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-slate-900 mb-3 leading-tight">
-                                {t('public.heroTitle')}
+                                Laporan Keuangan
                             </h2>
                             <p className="text-sm sm:text-base text-gray-600 max-w-2xl mx-auto leading-relaxed">
                                 {t('public.heroSubtitle')}
                             </p>
 
-                            {isDemoMode ? (
+                            {isDemoMode && (
                                 <div className="mt-4 inline-flex flex-wrap justify-center items-center gap-2 px-4 py-2 bg-blue-50 border border-blue-200 rounded-full text-xs text-blue-700 font-medium">
                                     <Sparkles className="w-3.5 h-3.5 text-blue-600 animate-pulse" />
                                     <span>{lang === 'en' ? 'Transparency Simulation Preview.' : 'Pratinjau Simulasi Transparansi.'}</span>
                                     <Link to="/register" className="font-bold underline text-blue-800 hover:text-blue-900 ml-1">
                                         {lang === 'en' ? 'Start Tracking Your Finances' : 'Mulai Catat Keuangan Anda'}
                                     </Link>
-                                </div>
-                            ) : (
-                                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-xs font-semibold text-gray-600">
-                                    <span className="bg-white px-3 py-1.5 rounded-full border border-gray-200 shadow-sm">
-                                        Total: <strong className="text-gray-900">{transactions.length}</strong> {t('records')}
-                                    </span>
-                                    <span className="bg-white px-3 py-1.5 rounded-full border border-gray-200 shadow-sm">
-                                        Status: <strong className="text-emerald-600 font-bold">● {lang === 'en' ? 'Connected to Supabase' : 'Terhubung Supabase'}</strong>
-                                    </span>
-                                    <span className="bg-white px-3 py-1.5 rounded-full border border-gray-200 shadow-sm">
-                                        {lang === 'en' ? 'Access:' : 'Akses:'} <strong className="text-blue-600">{lang === 'en' ? 'Public (No Login)' : 'Publik (Tanpa Login)'}</strong>
-                                    </span>
                                 </div>
                             )}
                         </motion.div>
@@ -370,11 +358,6 @@ const PublicDashboard = () => {
                 {/* Stats Section */}
                 <section id="stats-section" className="scroll-mt-20 py-8 sm:py-12 px-4 bg-gray-50/70">
                     <div className="max-w-7xl mx-auto">
-                        <div className="text-center mb-10">
-                            <h2 className="text-3xl font-bold text-gray-900 mb-3">{t('nav.reports')}</h2>
-                            <p className="text-gray-600">{t('public.heroSubtitle')}</p>
-                        </div>
-
                         <div className="flex flex-col gap-6 mb-10">
                             {/* Quick Period Filter Buttons */}
                             <div className="flex flex-wrap justify-center gap-2">

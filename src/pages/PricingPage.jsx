@@ -236,7 +236,7 @@ const PricingPage = () => {
     };
 
     return (
-        <main className="min-h-screen bg-gray-50 text-gray-900 pb-20 pt-16">
+        <main className="public-dark-scope min-h-screen bg-gray-50 text-gray-900 pb-20 pt-16 transition-colors duration-200">
             {/* Shared Consistent Navbar */}
             <PublicNavbar user={user} />
 
