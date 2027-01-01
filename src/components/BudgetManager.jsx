@@ -26,7 +26,9 @@ export const BudgetManager = ({
     onDeleteBudget,
     displayCurrency,
     formatNumberInput,
-    showToast
+    showToast,
+    maxBudgets = null,
+    onBudgetLimitReached
 }) => {
     const { t, lang } = useLanguage();
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -132,8 +134,13 @@ export const BudgetManager = ({
             showToast(t('budgets.saveSuccess') || 'Batas anggaran berhasil disimpan!');
             setIsModalOpen(false);
             setEditingCategory(null);
-        } catch {
-            showToast('Gagal menyimpan anggaran.', 'error');
+        } catch (err) {
+            if (err?.isPlanError) {
+                setIsModalOpen(false);
+                onBudgetLimitReached && onBudgetLimitReached(err);
+            } else {
+                showToast(err?.message || 'Gagal menyimpan anggaran.', 'error');
+            }
         } finally {
             setIsSaving(false);
         }
@@ -180,11 +187,27 @@ export const BudgetManager = ({
                     </div>
                     <p className="text-xs text-gray-500 max-w-xl">
                         {t('budgets.subtitle')}
+                        {maxBudgets === 0 && (
+                            <span className="block mt-1 font-semibold text-amber-700">
+                                Fitur anggaran bulanan terkunci pada paket Free. Data lama Anda tetap aman tersimpan.
+                            </span>
+                        )}
+                        {maxBudgets !== null && maxBudgets > 0 && (
+                            <span className="block mt-1 font-semibold text-blue-700">
+                                Kapasitas paket Anda: {Object.keys(budgets).length} / {maxBudgets} anggaran.
+                            </span>
+                        )}
                     </p>
                 </div>
 
                 <button
-                    onClick={() => openAddModal()}
+                    onClick={() => {
+                        if (maxBudgets !== null && (maxBudgets === 0 || Object.keys(budgets).length >= maxBudgets)) {
+                            onBudgetLimitReached && onBudgetLimitReached();
+                            return;
+                        }
+                        openAddModal();
+                    }}
                     className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-xs font-bold transition shadow-sm shrink-0"
                 >
                     <Plus className="w-4 h-4" />
@@ -194,7 +217,7 @@ export const BudgetManager = ({
 
             {/* Alert Banner if any category exceeds 80% or 100% */}
             {budgetStats.alertCategories.length > 0 && (
-                <div className="bg-amber-50/90 border border-amber-200/80 rounded-2xl p-4 flex items-start gap-3.5 shadow-xs">
+                <div className="bg-amber-50/90 border border-amber-200/80 rounded-2xl p-4 flex items-start gap-3.5 shadow-sm">
                     <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                     <div className="flex-1 text-xs">
                         <h4 className="font-bold text-amber-900 mb-0.5">
@@ -213,16 +236,16 @@ export const BudgetManager = ({
             {/* Executive KPI Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {/* Total Monthly Budget */}
-                <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-xs flex items-center justify-between">
-                    <div>
+                <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm flex items-center justify-between gap-3">
+                    <div className="min-w-0">
                         <p className="text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
                             {t('budgets.totalBudget')}
                         </p>
-                        <h3 className="text-2xl font-black text-gray-900 tracking-tight">
+                        <h3 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight break-words">
                             {displayCurrency(budgetStats.totalBudget)}
                         </h3>
                         <p className="text-[11px] text-gray-500 mt-1">
-                            {budgetStats.items.length} {t('budgets.category')} terpantau
+                            {budgetStats.items.length} {t('budgets.category')}
                         </p>
                     </div>
                     <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center shrink-0">
@@ -231,12 +254,12 @@ export const BudgetManager = ({
                 </div>
 
                 {/* Total Spent */}
-                <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-xs flex items-center justify-between">
-                    <div>
+                <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm flex items-center justify-between gap-3">
+                    <div className="min-w-0">
                         <p className="text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
                             {t('budgets.totalSpent')}
                         </p>
-                        <h3 className="text-2xl font-black text-gray-900 tracking-tight">
+                        <h3 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight break-words">
                             {displayCurrency(budgetStats.totalSpent)}
                         </h3>
                         <div className="flex items-center gap-1.5 mt-1">
@@ -261,12 +284,12 @@ export const BudgetManager = ({
                 </div>
 
                 {/* Remaining Budget */}
-                <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-xs flex items-center justify-between">
-                    <div>
+                <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm flex items-center justify-between gap-3">
+                    <div className="min-w-0">
                         <p className="text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
                             {t('budgets.remaining')}
                         </p>
-                        <h3 className={`text-2xl font-black tracking-tight ${
+                        <h3 className={`text-xl sm:text-2xl font-black tracking-tight break-words ${
                             budgetStats.totalRemaining === 0 && budgetStats.totalSpent > budgetStats.totalBudget 
                                 ? 'text-rose-600' 
                                 : 'text-gray-900'
@@ -275,8 +298,8 @@ export const BudgetManager = ({
                         </h3>
                         <p className="text-[11px] text-gray-500 mt-1">
                             {budgetStats.totalSpent > budgetStats.totalBudget 
-                                ? `Defisit: ${displayCurrency(budgetStats.totalSpent - budgetStats.totalBudget)}` 
-                                : 'Tersedia untuk sisa bulan ini'}
+                                ? `${lang === 'en' ? 'Deficit' : 'Defisit'}: ${displayCurrency(budgetStats.totalSpent - budgetStats.totalBudget)}` 
+                                : (lang === 'en' ? 'Available for this month' : 'Tersedia untuk sisa bulan ini')}
                         </p>
                     </div>
                     <div className="w-12 h-12 bg-purple-50 text-purple-600 rounded-2xl flex items-center justify-center shrink-0">
@@ -286,11 +309,11 @@ export const BudgetManager = ({
             </div>
 
             {/* Overall Monthly Progress Bar */}
-            <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-xs">
-                <div className="flex items-center justify-between text-xs mb-2">
+            <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
                     <span className="font-bold text-gray-700 flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                        Realisasi Anggaran Total Bulan Ini
+                        <Sparkles className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        {lang === 'en' ? 'Total Monthly Budget Utilization' : 'Realisasi Anggaran Total Bulan Ini'}
                     </span>
                     <span className="font-mono font-bold text-gray-900">
                         {Math.round(budgetStats.overallPercent)}% ({displayCurrency(budgetStats.totalSpent)} / {displayCurrency(budgetStats.totalBudget)})
@@ -314,7 +337,7 @@ export const BudgetManager = ({
 
             {/* Category Budget Cards Grid */}
             {budgetStats.items.length === 0 ? (
-                <div className="bg-white border border-gray-100 rounded-3xl p-12 text-center shadow-xs">
+                <div className="bg-white border border-gray-100 rounded-3xl p-6 sm:p-12 text-center shadow-sm">
                     <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
                         <Target className="w-8 h-8" />
                     </div>
@@ -323,8 +346,9 @@ export const BudgetManager = ({
                         {t('budgets.emptyDesc')}
                     </p>
                     <button
+                        type="button"
                         onClick={() => openAddModal()}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-xs"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-sm"
                     >
                         <Plus className="w-4 h-4" />
                         <span>{t('budgets.addBudget')}</span>
@@ -340,7 +364,7 @@ export const BudgetManager = ({
                         return (
                             <div 
                                 key={item.category}
-                                className={`bg-white border rounded-2xl p-5 shadow-xs transition hover:shadow-md flex flex-col justify-between ${
+                                className={`bg-white border rounded-2xl p-5 shadow-sm transition hover:shadow-md flex flex-col justify-between ${
                                     isOver 
                                         ? 'border-rose-200 ring-1 ring-rose-100' 
                                         : isNear 
@@ -351,15 +375,15 @@ export const BudgetManager = ({
                                 <div>
                                     {/* Card Header: Icon, Category Name, and Actions */}
                                     <div className="flex items-start justify-between gap-2 mb-3">
-                                        <div className="flex items-center gap-2.5">
-                                            <span className="text-2xl p-1 bg-gray-50 rounded-xl border border-gray-100">
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                            <span className="text-2xl p-1 bg-gray-50 rounded-xl border border-gray-100 shrink-0">
                                                 {details.icon}
                                             </span>
-                                            <div>
-                                                <h4 className="text-sm font-bold text-gray-900">
+                                            <div className="min-w-0">
+                                                <h4 className="text-sm font-bold text-gray-900 truncate">
                                                     {details.name}
                                                 </h4>
-                                                <span className={`inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                                <span className={`inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
                                                     isOver 
                                                         ? 'bg-rose-100 text-rose-700' 
                                                         : isNear 
@@ -371,17 +395,19 @@ export const BudgetManager = ({
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center gap-1">
+                                        <div className="flex items-center gap-1 shrink-0">
                                             <button
+                                                type="button"
                                                 onClick={() => openAddModal(item.category)}
-                                                className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                                                className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition"
                                                 title={t('budgets.editBudget')}
                                             >
                                                 <Edit2 className="w-3.5 h-3.5" />
                                             </button>
                                             <button
+                                                type="button"
                                                 onClick={() => handleDelete(item.category)}
-                                                className="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
+                                                className="p-1.5 text-gray-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
                                                 title={t('budgets.deleteBudget')}
                                             >
                                                 <Trash2 className="w-3.5 h-3.5" />
@@ -438,22 +464,28 @@ export const BudgetManager = ({
             {/* Modal: Set / Edit Category Budget */}
             <AnimatePresence>
                 {isModalOpen && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-xs">
+                    <div
+                        className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-sm"
+                        onClick={() => setIsModalOpen(false)}
+                    >
                         <motion.div
                             initial={{ opacity: 0, scale: 0.95, y: 20 }}
                             animate={{ opacity: 1, scale: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-100 relative"
+                            onClick={(e) => e.stopPropagation()}
+                            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-100 relative max-h-[90vh] overflow-y-auto"
                         >
                             <button
+                                type="button"
                                 onClick={() => setIsModalOpen(false)}
-                                className="absolute top-5 right-5 p-1.5 text-gray-400 hover:text-gray-700 rounded-full hover:bg-gray-100 transition"
+                                aria-label={t('close')}
+                                className="absolute top-5 right-5 p-1.5 text-gray-500 hover:text-gray-800 rounded-full hover:bg-gray-100 transition"
                             >
                                 <X className="w-4 h-4" />
                             </button>
 
-                            <div className="flex items-center gap-2 mb-4">
-                                <span className="p-2 bg-blue-50 text-blue-600 rounded-xl">
+                            <div className="flex items-center gap-2 mb-4 pr-8">
+                                <span className="p-2 bg-blue-50 text-blue-600 rounded-xl shrink-0">
                                     <Target className="w-5 h-5" />
                                 </span>
                                 <div>
@@ -461,7 +493,7 @@ export const BudgetManager = ({
                                         {editingCategory ? t('budgets.editBudget') : t('budgets.addBudget')}
                                     </h3>
                                     <p className="text-[11px] text-gray-500">
-                                        Tentukan batas maksimal belanja per bulan
+                                        {lang === 'en' ? 'Set maximum monthly spending limit' : 'Tentukan batas maksimal belanja per bulan'}
                                     </p>
                                 </div>
                             </div>
@@ -476,7 +508,7 @@ export const BudgetManager = ({
                                         value={selectedCategory}
                                         disabled={Boolean(editingCategory)}
                                         onChange={(e) => setSelectedCategory(e.target.value)}
-                                        className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium text-gray-900 outline-none focus:border-blue-500 focus:bg-white transition"
+                                        className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium text-gray-900 outline-none focus:border-blue-500 focus:bg-white transition disabled:opacity-60 disabled:cursor-not-allowed"
                                     >
                                         {Object.entries(KNOWN_CATEGORIES)
                                             .filter(([k]) => k !== 'gaji')
@@ -486,6 +518,9 @@ export const BudgetManager = ({
                                                 </option>
                                             ))
                                         }
+                                        {selectedCategory && !Object.prototype.hasOwnProperty.call(KNOWN_CATEGORIES, selectedCategory) && (
+                                            <option value={selectedCategory}>{selectedCategory}</option>
+                                        )}
                                     </select>
                                 </div>
 
@@ -495,7 +530,7 @@ export const BudgetManager = ({
                                         {t('budgets.monthlyLimit')}
                                     </label>
                                     <div className="relative">
-                                        <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-xs font-bold text-gray-400">
+                                        <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-xs font-bold text-gray-500">
                                             Rp
                                         </span>
                                         <input
@@ -511,7 +546,7 @@ export const BudgetManager = ({
 
                                 {/* Quick Presets */}
                                 <div>
-                                    <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">
+                                    <span className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">
                                         {t('budgets.quickPreset')}
                                     </span>
                                     <div className="flex flex-wrap gap-1.5">
@@ -520,7 +555,7 @@ export const BudgetManager = ({
                                                 key={amt}
                                                 type="button"
                                                 onClick={() => applyPreset(amt)}
-                                                className="px-2.5 py-1 bg-gray-100 hover:bg-blue-50 hover:text-blue-600 text-gray-600 rounded-lg text-[10px] font-bold transition"
+                                                className="px-2.5 py-1 bg-gray-100 hover:bg-blue-50 hover:text-blue-600 text-gray-700 rounded-lg text-[10px] font-bold transition"
                                             >
                                                 Rp {amt >= 1000000 ? `${amt / 1000000} Jt` : `${amt / 1000} Rb`}
                                             </button>
@@ -540,7 +575,7 @@ export const BudgetManager = ({
                                     <button
                                         type="submit"
                                         disabled={isSaving}
-                                        className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center justify-center gap-1"
+                                        className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition shadow-sm flex items-center justify-center gap-1"
                                     >
                                         {isSaving ? t('processing') : t('save')}
                                     </button>

@@ -8,24 +8,39 @@ export function ProfileSettingsView({
   profileData,
   setProfileData,
   profileMessage,
-  onSubmit
+  onSubmit,
+  t,
+  lang = 'id'
 }) {
+  const isEn = lang === 'en';
+  const isError = typeof profileMessage === 'string' && (
+    profileMessage.toLowerCase().includes('gagal') ||
+    profileMessage.toLowerCase().includes('fail') ||
+    profileMessage.toLowerCase().includes('error')
+  );
+
   return (
-    <div className="max-w-2xl mx-auto bg-white border border-gray-200 rounded-xl p-8 shadow-sm shadow-gray-100">
+    <div className="max-w-2xl mx-auto bg-white border border-gray-200 rounded-xl p-5 sm:p-8 shadow-sm shadow-gray-100">
       <h2 className="text-xl font-bold text-gray-900 mb-6 border-b border-gray-200 pb-4">
-        Pengaturan Profil
+        {t ? t('profile.title') : 'Pengaturan Profil'}
       </h2>
 
       {profileMessage && (
-        <div className="mb-6 p-4 rounded-lg border border-blue-100 bg-blue-50 text-blue-700 text-sm flex items-center gap-2">
-          <div className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-          {profileMessage}
+        <div className={`mb-6 p-4 rounded-lg border text-sm flex items-center gap-2 ${
+          isError
+            ? 'border-rose-200 bg-rose-50 text-rose-700'
+            : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+        }`}>
+          <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${isError ? 'bg-rose-500' : 'bg-emerald-500'}`} />
+          <span>{profileMessage}</span>
         </div>
       )}
 
       <form onSubmit={onSubmit} className="space-y-6">
         <div>
-          <label htmlFor="profile-email" className="block text-sm font-medium text-gray-700 mb-2">Email Akun</label>
+          <label htmlFor="profile-email" className="block text-sm font-medium text-gray-700 mb-2">
+            {t ? t('profile.email') : 'Email Akun'}
+          </label>
           <input 
             id="profile-email" 
             type="text" 
@@ -33,10 +48,14 @@ export function ProfileSettingsView({
             disabled 
             className="w-full bg-gray-100 border border-gray-200 text-gray-600 rounded-lg p-3 text-sm cursor-not-allowed" 
           />
-          <p className="text-xs text-gray-500 mt-1">Email tidak dapat diubah.</p>
+          <p className="text-xs text-gray-500 mt-1">
+            {isEn ? 'Email address cannot be changed.' : 'Email tidak dapat diubah.'}
+          </p>
         </div>
         <div>
-          <label htmlFor="profile-fullname" className="block text-sm font-medium text-gray-700 mb-2">Nama Lengkap</label>
+          <label htmlFor="profile-fullname" className="block text-sm font-medium text-gray-700 mb-2">
+            {t ? t('profile.fullName') : 'Nama Lengkap'}
+          </label>
           <input 
             id="profile-fullname" 
             type="text" 
@@ -46,13 +65,15 @@ export function ProfileSettingsView({
           />
         </div>
         <div>
-          <label htmlFor="profile-newpassword" className="block text-sm font-medium text-gray-700 mb-2">Password Baru</label>
+          <label htmlFor="profile-newpassword" className="block text-sm font-medium text-gray-700 mb-2">
+            {t ? t('profile.newPassword') : 'Password Baru'}
+          </label>
           <input 
             id="profile-newpassword" 
             type="password" 
             value={profileData.newPassword} 
             onChange={(e) => setProfileData({ ...profileData, newPassword: e.target.value })} 
-            placeholder="Biarkan kosong jika tidak ingin mengganti" 
+            placeholder={isEn ? 'Leave blank to keep current password' : 'Biarkan kosong jika tidak ingin mengganti'} 
             className="w-full bg-white border border-gray-200 text-gray-900 rounded-lg p-3 text-sm focus:border-blue-500 outline-none transition" 
           />
         </div>
@@ -61,7 +82,7 @@ export function ProfileSettingsView({
             type="submit" 
             className="px-6 py-2.5 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition shadow-lg shadow-blue-600/20 w-full md:w-auto"
           >
-            Simpan Perubahan
+            {t ? t('profile.updateProfile') : 'Simpan Perubahan'}
           </button>
         </div>
       </form>

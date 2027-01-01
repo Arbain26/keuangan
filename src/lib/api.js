@@ -1,63 +1,69 @@
 import { supabase } from './supabaseClient';
 
-export const fetchTransactions = async () => {
+export const fetchPublicTransactions = async () => {
     try {
-        const { data: userData } = await supabase.auth.getUser();
-        const userId = userData?.user?.id;
+        const { data, error } = await supabase
+            .from('transactions')
+            .select('*')
+            .order('date', { ascending: false });
 
-        if (!userId) return [];
+        if (error) throw error;
+        return data || [];
+    } catch (error) {
+        console.error('Error fetching public transactions:', error.message);
+        return [];
+    }
+};
 
-        // Ambil semua baris milik user dengan pagination agar tidak terpotong batas 1000 baris Supabase
-        const pageSize = 1000;
-        let allData = [];
-        let from = 0;
-
-        while (true) {
-            const { data, error } = await supabase
-                .from('transactions')
-                .select('*')
-                .eq('user_id', userId)
-                .order('date', { ascending: false })
-                .range(from, from + pageSize - 1);
-
-            if (error) throw error;
-            if (!data || data.length === 0) break;
-
-            allData = allData.concat(data);
-            if (data.length < pageSize) break;
-            from += pageSize;
+export const fetchTransactions = async (options = {}) => {
+    try {
+        if (options?.isPublic) {
+            return await fetchPublicTransactions();
         }
 
-        return allData;
+        const { data: userData } = await supabase.auth.getUser();
+        const userId = userData?.user?.id;
+        
+        // Jika belum login, fallback ambil transaksi publik agar tampilan publik tidak kosong
+        if (!userId) {
+            return await fetchPublicTransactions();
+        }
+
+        const { data, error } = await supabase
+            .from('transactions')
+            .select('*')
+            .eq('user_id', userId) // Filter hanya milik user ini
+            .order('date', { ascending: false });
+
+        if (error) throw error;
+        return data || [];
     } catch (error) {
         console.error('Error fetching transactions:', error.message);
-        throw error;
+        return [];
     }
 };
 
 export const createTransaction = async (transaction) => {
-    try {
-        const { data: userData } = await supabase.auth.getUser();
-        const userId = userData?.user?.id;
-        
-        if (!userId) throw new Error("User not authenticated");
+    const { data: userData } = await supabase.auth.getUser();
+    const userId = userData?.user?.id;
 
-        const transactionWithUser = {
-            ...transaction,
-            user_id: userId // Otomatis masukkan ID user
-        };
+    if (!userId) throw new Error("User not authenticated");
 
-        const { data, error } = await supabase
-            .from('transactions')
-            .insert([transactionWithUser])
-            .select();
+    const transactionWithUser = {
+        ...transaction,
+        user_id: userId
+    };
 
-        if (error) throw error;
-        return data[0];
-    } catch (error) {
+    const { data, error } = await supabase
+        .from('transactions')
+        .insert([transactionWithUser])
+        .select();
+
+    if (error) {
         console.error('Error creating transaction:', error.message);
-        return null;
+        throw error;
     }
+    return data?.[0] || null;
 };
 
 export const createBulkTransactions = async (transactions) => {
@@ -102,19 +108,17 @@ export const deleteTransaction = async (id) => {
 };
 
 export const updateTransaction = async (id, updates) => {
-    try {
-        const { data, error } = await supabase
-            .from('transactions')
-            .update(updates)
-            .eq('id', id)
-            .select();
+    const { data, error } = await supabase
+        .from('transactions')
+        .update(updates)
+        .eq('id', id)
+        .select();
 
-        if (error) throw error;
-        return data[0];
-    } catch (error) {
+    if (error) {
         console.error('Error updating transaction:', error.message);
-        return null;
+        throw error;
     }
+    return data?.[0] || null;
 };
 
 export const deleteAllTransactions = async () => {

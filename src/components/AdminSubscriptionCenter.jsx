@@ -125,7 +125,12 @@ export const AdminSubscriptionCenter = ({
                 }`}>
                     <div className="flex items-center justify-between mb-2">
                         <span className="text-xs font-bold text-amber-700">Antrean Approval</span>
-                        {pendingOrders.length > 0 && <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping" />}
+                        {pendingOrders.length > 0 && (
+                            <span className="relative flex h-2.5 w-2.5">
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500" />
+                            </span>
+                        )}
                     </div>
                     <h4 className="text-2xl font-black text-gray-900">
                         {pendingOrders.length}
@@ -139,7 +144,7 @@ export const AdminSubscriptionCenter = ({
                         <Users className="w-4 h-4 text-blue-500" />
                     </div>
                     <h4 className="text-2xl font-black text-gray-900">
-                        {allSubscriptions.length || 1}
+                        {allSubscriptions.length}
                     </h4>
                     <p className="text-[11px] text-gray-500 mt-1">Terdaftar dalam sistem</p>
                 </div>
@@ -160,10 +165,10 @@ export const AdminSubscriptionCenter = ({
                         <span className="text-xs font-bold text-blue-100">Total Omset Pembayaran</span>
                         <DollarSign className="w-4 h-4 text-amber-300" />
                     </div>
-                    <h4 className="text-2xl font-black">
+                    <h4 className="text-lg sm:text-2xl font-black break-words">
                         {formatCurrency(totalRevenue)}
                     </h4>
-                    <p className="text-[11px] text-blue-200 mt-1">Dari transaksi PAID</p>
+                    <p className="text-[11px] text-blue-100 mt-1">Dari transaksi PAID</p>
                 </div>
             </div>
 
@@ -171,12 +176,12 @@ export const AdminSubscriptionCenter = ({
             <div className="bg-white border-2 border-amber-400/80 rounded-3xl overflow-hidden shadow-md">
                 <div className="p-5 md:p-6 bg-amber-50/50 border-b border-amber-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
                     <div>
-                        <div className="flex items-center gap-2">
-                            <span className="w-3 h-3 rounded-full bg-amber-500 animate-pulse" />
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="w-3 h-3 rounded-full bg-amber-500 animate-pulse shrink-0" />
                             <h3 className="font-black text-gray-950 text-lg">
                                 Antrean Persetujuan Transaksi (Approval Queue)
                             </h3>
-                            <span className="bg-amber-500 text-slate-950 text-xs font-black px-2.5 py-0.5 rounded-full shadow-sm">
+                            <span className="bg-amber-500 text-slate-950 text-xs font-black px-2.5 py-0.5 rounded-full shadow-sm whitespace-nowrap shrink-0">
                                 {pendingOrders.length} Order Menunggu
                             </span>
                         </div>
@@ -425,7 +430,7 @@ export const AdminSubscriptionCenter = ({
                                                 <div className="flex items-center justify-center gap-1.5">
                                                     <button
                                                         onClick={() => onOpenGrantModal(sub)}
-                                                        className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-[11px] font-bold transition flex items-center gap-1 shadow-xs"
+                                                        className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-[11px] font-bold transition flex items-center gap-1 shadow-sm"
                                                         title="Edit Pengguna & Paket"
                                                     >
                                                         <Edit2 className="w-3 h-3" />
@@ -490,7 +495,7 @@ export const AdminSubscriptionCenter = ({
                                     }`}
                                 >
                                     {f} {f === 'PENDING' && pendingOrders.length > 0 && (
-                                        <span className="ml-1 bg-white/30 rounded-full px-1.5">{pendingOrders.length}</span>
+                                        <span className={`ml-1 rounded-full px-1.5 ${orderFilter === 'PENDING' ? 'bg-white/30' : 'bg-amber-200 text-amber-900'}`}>{pendingOrders.length}</span>
                                     )}
                                 </button>
                             ))}
@@ -528,8 +533,8 @@ export const AdminSubscriptionCenter = ({
                                             {order.order_id}
                                         </td>
                                         <td className="py-3.5 px-4">
-                                            <p className="font-bold text-gray-900">{order.user_email || 'Email tidak tercatat'}</p>
-                                            <p className="text-[10px] text-gray-400 font-mono">UID: {order.user_id?.substring(0, 12)}...</p>
+                                            <p className="font-bold text-gray-900 break-all">{order.user_email || 'Email tidak tercatat'}</p>
+                                            <p className="text-[10px] text-gray-500 font-mono">UID: {order.user_id?.substring(0, 12)}...</p>
                                         </td>
                                         <td className="py-3.5 px-4 font-bold text-blue-700">
                                             {order.plan_code === 'PREMIUM_MONTHLY' ? '1 Bulan' :

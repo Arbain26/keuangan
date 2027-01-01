@@ -9,35 +9,22 @@ import {
     checkPaymentStatus,
     DEFAULT_PLANS 
 } from '../utils/subscriptionEngine';
-import { formatCurrency } from '../utils/format';
-import BarcodePayment from '../components/BarcodePayment';
-import { PricingSection } from '../components/PricingSection';
+import {
+    PLAN_CODES,
+    SUPPORT_EMAIL,
+    getPlanConfig,
+    getComparisonTableSections,
+} from '../config/plans.config';
+import { PlanComparisonTable } from '../components/pricing/PlanComparisonTable';
+import { CheckoutModal } from '../components/pricing/CheckoutModal';
 import { useLanguage } from '../hooks/useLanguage';
 import { usePageTitle } from '../hooks/usePageTitle';
-import LanguageSwitcher from '../components/LanguageSwitcher';
 import { 
-    Check, X, Sparkles, Shield, Zap, Award, ArrowLeft, CreditCard, 
-    QrCode, Building2, Wallet, CheckCircle2, Lock, Tag, AlertCircle, Copy, Phone
+    Check, X, Sparkles, Shield, Award, ArrowLeft
 } from 'lucide-react';
 
-const TableCheck = () => (
-    <div className="flex justify-center">
-        <span className="w-6 h-6 rounded-full bg-emerald-100/80 text-emerald-600 flex items-center justify-center shadow-xs">
-            <Check className="w-3.5 h-3.5 stroke-[3]" />
-        </span>
-    </div>
-);
-
-const TableCross = () => (
-    <div className="flex justify-center">
-        <span className="w-6 h-6 rounded-full bg-rose-100/80 text-rose-500 flex items-center justify-center shadow-xs">
-            <X className="w-3.5 h-3.5 stroke-[3]" />
-        </span>
-    </div>
-);
-
 const PricingPage = () => {
-    const { t } = useLanguage();
+    const { t, lang, formatCurrency } = useLanguage();
     usePageTitle('premium.pricingTitle');
 
     const navigate = useNavigate();
@@ -68,6 +55,16 @@ const PricingPage = () => {
         setCopiedField(fieldName);
         setTimeout(() => setCopiedField(''), 2500);
     };
+
+    // Lock body scroll when checkout modal is open
+    useEffect(() => {
+        if (!selectedPlan) return;
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        return () => {
+            document.body.style.overflow = prevOverflow;
+        };
+    }, [selectedPlan]);
 
     // Countdown timer for pending orders
     useEffect(() => {
@@ -114,7 +111,7 @@ const PricingPage = () => {
                     const { data: { user: currentUser } } = await supabase.auth.getUser();
                     setUser(currentUser);
                     if (currentUser) {
-                        const sub = await getUserSubscriptionStatus(currentUser.id);
+                        const sub = await getUserSubscriptionStatus(currentUser.id, currentUser.email);
                         setUserSub(sub);
                     }
                 }
@@ -220,30 +217,46 @@ const PricingPage = () => {
         return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
     };
 
+    // Helper: Calculate current plan status for buttons & table highlight
+    const isCurrentPlan = (planCode) => {
+        if (!userSub) return planCode === PLAN_CODES.FREE;
+        return (userSub.plan_code || PLAN_CODES.FREE) === planCode;
+    };
+
+    const comparisonSections = getComparisonTableSections();
+    const freeCfg = getPlanConfig(PLAN_CODES.FREE);
+    const monthlyCfg = getPlanConfig(PLAN_CODES.MONTHLY);
+    const yearlyCfg = getPlanConfig(PLAN_CODES.YEARLY);
+    const lifetimeCfg = getPlanConfig(PLAN_CODES.LIFETIME);
+
+    const getPlanPrice = (code, defaultVal) => {
+        const found = plans.find(p => p.code === code);
+        return found ? found.price : defaultVal;
+    };
+
     return (
         <main className="min-h-screen bg-gray-50 text-gray-900 pb-20">
             {/* Header / Navbar */}
-            <header className="bg-white border-b border-gray-200 sticky top-0 z-30 shadow-xs">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-                    <div className="flex items-center space-x-3">
-                        <Link to="/dashboard-publik" className="flex items-center text-gray-600 hover:text-blue-600 font-medium text-sm transition">
-                            <ArrowLeft className="w-4 h-4 mr-1.5" />
-                            {t('auth.backToPublic')}
+            <header className="bg-white border-b border-gray-200 sticky top-0 z-30 shadow-sm">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                        <Link to="/dashboard-publik" className="flex items-center text-gray-600 hover:text-blue-600 font-medium text-xs sm:text-sm transition whitespace-nowrap">
+                            <ArrowLeft className="w-4 h-4 mr-1.5 shrink-0" />
+                            <span className="truncate">{t('auth.backToPublic')}</span>
                         </Link>
-                        <span className="text-gray-300">•</span>
-                        <Link to="/" className="text-xs text-gray-500 hover:text-gray-800 font-medium transition">
-                            Beranda
+                        <span className="text-gray-300 hidden sm:inline">•</span>
+                        <Link to="/" className="hidden sm:inline text-xs text-gray-500 hover:text-gray-800 font-medium transition whitespace-nowrap">
+                            {lang === 'en' ? 'Home' : 'Beranda'}
                         </Link>
                     </div>
 
-                    <div className="flex items-center space-x-3 sm:space-x-4">
-                        <LanguageSwitcher variant="header" />
+                    <div className="flex items-center gap-2 sm:gap-4 shrink-0">
                         {user ? (
-                            <Link to="/admin" className="text-xs font-bold px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 transition">
+                            <Link to="/admin" className="text-xs font-bold px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 transition whitespace-nowrap">
                                 {t('nav.dashboard')}
                             </Link>
                         ) : (
-                            <Link to="/login" className="text-xs font-bold px-3.5 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition shadow-xs">
+                            <Link to="/login" className="text-xs font-bold px-3.5 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition shadow-sm whitespace-nowrap">
                                 {t('home.login')}
                             </Link>
                         )}
@@ -265,334 +278,343 @@ const PricingPage = () => {
                 </p>
             </section>
 
+            {/* 4 Pricing Cards Grid */}
+            {(() => {
+                const monthlyPrice = getPlanPrice('PREMIUM_MONTHLY', 29000);
+                const yearlyPrice = getPlanPrice('PREMIUM_YEARLY', 79000);
+                const lifetimePrice = getPlanPrice('PREMIUM_LIFETIME', 119999);
+                const yearlyPerMonth = Math.round(yearlyPrice / 12);
+                const yearlySavingsPct = monthlyPrice > 0
+                    ? Math.max(0, Math.round((1 - yearlyPrice / (monthlyPrice * 12)) * 100))
+                    : 0;
+                const breakEvenMonths = monthlyPrice > 0
+                    ? Math.max(1, Math.round(lifetimePrice / monthlyPrice))
+                    : 4;
+
+                return (
+                <>
             <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
-                <PricingSection
-                    plans={plans}
-                    user={user}
-                    userSub={userSub}
-                    onRequireAuth={() => navigate("/register?redirect=/pricing")}
-                    onSelectPlan={(plan) => handleOpenCheckout(plan)}
-                    showComparison={true}
-                />
-            </section>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-8 items-stretch">
+                    
+                    {/* 1. FREE PLAN */}
+                    <div className={`bg-white rounded-3xl p-6 border flex flex-col justify-between transition-all ${
+                        isCurrentPlan(PLAN_CODES.FREE) ? 'border-gray-400 ring-2 ring-gray-400/25 shadow-md' : 'border-gray-200 shadow-sm hover:shadow-md'
+                    }`}>
+                        <div>
+                            <div className="flex justify-between items-center mb-4">
+                                <h3 className="text-xl font-bold text-gray-900">{freeCfg.name.toUpperCase()}</h3>
+                                {isCurrentPlan(PLAN_CODES.FREE) && (
+                                    <span className="text-[10px] font-bold bg-gray-100 text-gray-700 px-2.5 py-0.5 rounded-full">
+                                        Paket kamu
+                                    </span>
+                                )}
+                            </div>
 
-            {/* Checkout & Payment Gateway Modal */}
-            {selectedPlan && (
-                <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-                    <div className="bg-white rounded-3xl max-w-lg w-full p-6 md:p-8 shadow-2xl relative border border-gray-100 overflow-y-auto max-h-[95vh]">
-                        {/* Close button - only show if not in pending waiting state */}
-                        {!pendingOrder && (
+                            <div className="mb-6">
+                                <div className="text-3xl font-extrabold text-gray-900">Rp0</div>
+                                <div className="text-xs text-gray-600 font-medium mt-1">{freeCfg.subtitle}</div>
+                            </div>
+
+                            <ul className="space-y-3 text-xs text-gray-700 mb-6">
+                                <li className="flex items-start">
+                                    <Check className="w-4 h-4 text-emerald-600 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Hingga <strong>{freeCfg.limits.transactionsPerMonth} transaksi</strong> / bulan.</span>
+                                </li>
+                                <li className="flex items-start">
+                                    <Check className="w-4 h-4 text-emerald-600 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Riwayat transaksi <strong>{freeCfg.limits.historyDays} hari terakhir</strong>.</span>
+                                </li>
+                                <li className="flex items-start">
+                                    <Check className="w-4 h-4 text-emerald-600 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Saldo &amp; total pemasukan/pengeluaran.</span>
+                                </li>
+                                <li className="flex items-start text-gray-500">
+                                    <X className="w-4 h-4 text-rose-500 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Tanpa grafik, kategori kustom, anggaran &amp; OCR.</span>
+                                </li>
+                                <li className="flex items-start text-gray-500">
+                                    <X className="w-4 h-4 text-rose-500 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Tanpa ekspor Excel, CSV, atau PDF.</span>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div>
                             <button
-                                onClick={() => setSelectedPlan(null)}
-                                className="absolute top-5 right-5 text-gray-400 hover:text-gray-600 transition p-1 rounded-full"
+                                type="button"
+                                disabled={isCurrentPlan(PLAN_CODES.FREE)}
+                                onClick={() => navigate(user ? '/admin' : '/register')}
+                                className={`w-full py-3 rounded-xl font-bold text-xs transition ${
+                                    isCurrentPlan(PLAN_CODES.FREE)
+                                        ? 'bg-gray-100 text-gray-500 cursor-default'
+                                        : 'bg-gray-800 text-white hover:bg-gray-900'
+                                }`}
                             >
-                                <X className="w-5 h-5" />
+                                {isCurrentPlan(PLAN_CODES.FREE) ? 'Paket kamu' : (user ? 'Kembali ke Dashboard' : 'Mulai Gratis')}
                             </button>
-                        )}
+                        </div>
+                    </div>
 
-                        {/* === VIEW 3: PAYMENT CONFIRMED SUCCESS === */}
-                        {paymentConfirmed ? (
-                            <div className="text-center py-6">
-                                <div className="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-5 shadow-lg shadow-green-500/20">
-                                    <CheckCircle2 className="w-12 h-12" />
-                                </div>
-                                <h3 className="text-2xl font-bold text-gray-900 mb-2">Pembayaran Dikonfirmasi! 🎉</h3>
-                                <p className="text-gray-600 text-sm mb-6">
-                                    Paket <strong className="text-blue-600">{selectedPlan.name}</strong> telah aktif pada akun Anda.
-                                    Nikmati seluruh fitur premium tanpa batas sekarang juga!
-                                </p>
-                                <div className="bg-green-50 border border-green-200 rounded-2xl p-4 text-xs space-y-2 mb-6 text-left">
-                                    <div className="flex justify-between text-gray-600">
-                                        <span>Order ID</span>
-                                        <span className="font-mono font-bold text-gray-900">{pendingOrder?.order_id}</span>
-                                    </div>
-                                    <div className="flex justify-between text-gray-600">
-                                        <span>Paket</span>
-                                        <span className="font-bold text-gray-900">{selectedPlan.name}</span>
-                                    </div>
-                                    <div className="flex justify-between text-gray-600">
-                                        <span>Total Dibayar</span>
-                                        <span className="font-bold text-green-700">{formatCurrency(pendingOrder?.total_amount)}</span>
-                                    </div>
-                                    <div className="flex justify-between text-gray-600">
-                                        <span>Status</span>
-                                        <span className="font-bold text-green-700 bg-green-100 px-2 py-0.5 rounded-md">✓ PAID (AKTIF)</span>
-                                    </div>
-                                </div>
-                                <button
-                                    onClick={() => { setSelectedPlan(null); navigate('/admin'); }}
-                                    className="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-sm transition shadow-lg shadow-blue-600/25 active:scale-98"
-                                >
-                                    Buka Dashboard Saya
-                                </button>
+                    {/* 2. PREMIUM 1 BULAN */}
+                    <div className={`bg-white rounded-3xl p-6 border flex flex-col justify-between transition-all ${
+                        isCurrentPlan(PLAN_CODES.MONTHLY) ? 'border-blue-500 ring-2 ring-blue-500/20 shadow-lg' : 'border-gray-200 shadow-sm hover:shadow-md'
+                    }`}>
+                        <div>
+                            <div className="flex justify-between items-center mb-4">
+                                <h3 className="text-xl font-bold text-gray-900">PREMIUM {monthlyCfg.name.toUpperCase()}</h3>
+                                {isCurrentPlan(PLAN_CODES.MONTHLY) && (
+                                    <span className="text-[10px] font-bold bg-blue-100 text-blue-700 px-2.5 py-0.5 rounded-full">
+                                        Paket kamu
+                                    </span>
+                                )}
                             </div>
 
-                        /* === VIEW 2: WAITING FOR PAYMENT (PENDING) === */
-                        ) : pendingOrder ? (
-                            <div>
-                                <div className="text-center mb-5">
-                                    <div className="w-12 h-12 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-2">
-                                        <AlertCircle className="w-6 h-6" />
-                                    </div>
-                                    <h3 className="text-xl font-bold text-gray-900">Menunggu Pembayaran</h3>
-                                    <p className="text-xs text-gray-500 mt-0.5">
-                                        Silakan selesaikan pembayaran via Barcode QRIS, E-Wallet, atau Transfer Bank.
-                                    </p>
+                            <div className="mb-6">
+                                <div className="text-3xl font-extrabold text-blue-600">
+                                    {formatCurrency(monthlyPrice)}
                                 </div>
-
-                                {/* Order Summary */}
-                                <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 mb-4 text-xs space-y-2">
-                                    <div className="flex justify-between items-center text-gray-700">
-                                        <span className="font-medium">Order ID</span>
-                                        <span className="font-mono font-bold text-gray-900 flex items-center gap-1.5">
-                                            {pendingOrder.order_id}
-                                            <button onClick={() => handleCopyText(pendingOrder.order_id, 'orderid')} className="text-amber-600 hover:text-amber-700 p-0.5" title="Salin Order ID">
-                                                <Copy className="w-3.5 h-3.5" />
-                                            </button>
-                                            {copiedField === 'orderid' && <span className="text-green-600 text-[10px] font-bold">Tersalin!</span>}
-                                        </span>
-                                    </div>
-                                    <div className="flex justify-between text-gray-700">
-                                        <span className="font-medium">Paket Dipilih</span>
-                                        <span className="font-bold text-gray-900">{selectedPlan.name}</span>
-                                    </div>
-                                    <div className="flex justify-between text-gray-700">
-                                        <span className="font-medium">Metode</span>
-                                        <span className="font-bold text-blue-700">{pendingOrder.payment_method}</span>
-                                    </div>
-                                    <div className="flex justify-between border-t border-amber-200/80 pt-2 text-gray-900">
-                                        <span className="font-bold">Total Pembayaran</span>
-                                        <span className="font-black text-amber-700 text-base">{formatCurrency(pendingOrder.total_amount)}</span>
-                                    </div>
-                                </div>
-
-                                {/* Dedicated Barcode, E-Wallet & Bank Component */}
-                                <div className="mb-4">
-                                    <BarcodePayment
-                                        orderId={pendingOrder.order_id}
-                                        planName={selectedPlan.name}
-                                        totalAmount={pendingOrder.total_amount}
-                                        userEmail={user?.email}
-                                        selectedMethod={pendingOrder.payment_method}
-                                        onMethodChange={(newM) => setPaymentMethod(newM)}
-                                    />
-                                </div>
-
-                                {/* Countdown */}
-                                {countdown !== null && countdown > 0 && (
-                                    <div className="text-center text-xs text-gray-500 mb-3">
-                                        <span className="bg-gray-100 rounded-lg px-3 py-1 font-mono font-bold text-gray-700">
-                                            ⏱ Sisa Waktu Order: {formatCountdown(countdown)}
-                                        </span>
-                                    </div>
-                                )}
-                                {countdown === 0 && (
-                                    <div className="text-center text-xs text-red-600 font-bold mb-3 bg-red-50 rounded-lg px-3 py-2">
-                                        Order telah kedaluwarsa. Silakan buat pesanan baru jika ingin melanjutkan.
-                                    </div>
-                                )}
-
-                                {/* Status indicator - auto polling */}
-                                <div className="flex items-center justify-center gap-2 text-xs text-gray-500 mb-4 bg-gray-50 py-2.5 rounded-xl border border-gray-100">
-                                    <div className="w-2.5 h-2.5 bg-amber-500 rounded-full animate-pulse"></div>
-                                    <span>Menunggu konfirmasi Admin Utama... Diperiksa otomatis setiap 5 detik</span>
-                                </div>
-
-                                {/* Action Buttons */}
-                                <div className="flex gap-2">
-                                    <button
-                                        onClick={() => setSelectedPlan(null)}
-                                        className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-bold text-xs transition"
-                                    >
-                                        Tutup & Bayar Nanti
-                                    </button>
-                                    <button
-                                        onClick={handleCheckStatus}
-                                        disabled={isCheckingStatus}
-                                        className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs transition shadow-md flex items-center justify-center gap-2 disabled:opacity-60"
-                                    >
-                                        {isCheckingStatus ? (
-                                            <><div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div> Memeriksa...</>
-                                        ) : (
-                                            <><Shield className="w-3.5 h-3.5" /> Periksa Status Pembayaran</>
-                                        )}
-                                    </button>
+                                <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                    <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full">
+                                        {monthlyCfg.durationDays} Hari
+                                    </span>
+                                    <span className="text-[11px] text-gray-600 font-medium">Fleksibel bulanan</span>
                                 </div>
                             </div>
 
-                        /* === VIEW 1: CHECKOUT FORM === */
-                        ) : (
-                            <div>
-                                <h3 className="text-xl font-bold text-gray-900 mb-1">Checkout Pembayaran</h3>
-                                <p className="text-xs text-gray-500 mb-5">Selesaikan pemesanan untuk mengaktifkan paket Premium</p>
+                            <ul className="space-y-3 text-xs text-gray-700 mb-6">
+                                <li className="flex items-start">
+                                    <Check className="w-4 h-4 text-blue-600 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Transaksi <strong>tanpa batas</strong>, riwayat <strong>12 bulan terakhir</strong>.</span>
+                                </li>
+                                <li className="flex items-start">
+                                    <Check className="w-4 h-4 text-blue-600 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Maks <strong>{monthlyCfg.limits.customCategoriesMax} kategori kustom</strong> &amp; <strong>{monthlyCfg.limits.budgetsMax} anggaran</strong>.</span>
+                                </li>
+                                <li className="flex items-start">
+                                    <Check className="w-4 h-4 text-blue-600 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Grafik arus kas dasar &amp; ekspor <strong>Excel (.xlsx)</strong>.</span>
+                                </li>
+                                <li className="flex items-start">
+                                    <Check className="w-4 h-4 text-blue-600 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Ekspor PDF bulanan &amp; <strong>{monthlyCfg.limits.ocrScansPerMonth} scan OCR/bulan</strong>.</span>
+                                </li>
+                                <li className="flex items-start">
+                                    <Check className="w-4 h-4 text-blue-600 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Dukungan via email ({SUPPORT_EMAIL}).</span>
+                                </li>
+                                <li className="flex items-start text-gray-500">
+                                    <X className="w-4 h-4 text-rose-500 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Tanpa ekspor CSV, PDF tahunan, &amp; bandingkan periode.</span>
+                                </li>
+                            </ul>
+                        </div>
 
-                                {/* Plan Selected Card Summary */}
-                                <div className="bg-blue-50/60 border border-blue-100 rounded-2xl p-4 mb-5 flex justify-between items-center">
-                                    <div>
-                                        <div className="text-xs font-bold text-blue-900">{selectedPlan.name}</div>
-                                        <div className="text-[11px] text-blue-700">
-                                            {selectedPlan.code === 'PREMIUM_LIFETIME' ? 'Masa Aktif: Selamanya (Lifetime)' : `Masa Aktif: ${selectedPlan.duration_days} Hari`}
-                                        </div>
-                                    </div>
-                                    <div className="text-lg font-extrabold text-blue-700">
-                                        {formatCurrency(selectedPlan.price)}
-                                    </div>
+                        <div>
+                            <button
+                                type="button"
+                                onClick={() => handleOpenCheckout(plans.find(p => p.code === PLAN_CODES.MONTHLY) || DEFAULT_PLANS[1])}
+                                className="w-full py-3.5 rounded-xl font-bold text-xs bg-blue-600 hover:bg-blue-700 text-white transition shadow-lg shadow-blue-600/20 active:scale-95"
+                            >
+                                {isCurrentPlan(PLAN_CODES.MONTHLY) ? 'Perpanjang Sekarang' : 'Beli Sekarang'}
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* 3. PREMIUM 1 TAHUN (PALING POPULER) */}
+                    <div className={`bg-white rounded-3xl p-6 border relative flex flex-col justify-between transition-all ${
+                        isCurrentPlan(PLAN_CODES.YEARLY) ? 'border-blue-600 ring-4 ring-blue-500/20 shadow-xl' : 'border-blue-300 shadow-md hover:shadow-lg'
+                    }`}>
+                        {/* Badge Paling Populer */}
+                        <div className="absolute top-0 right-6 -translate-y-1/2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[10px] font-black tracking-wider uppercase px-3 py-1 rounded-full shadow-md">
+                            PALING POPULER {yearlySavingsPct > 0 ? `• HEMAT ${yearlySavingsPct}%` : ''}
+                        </div>
+
+                        <div>
+                            <div className="flex justify-between items-center mb-4">
+                                <h3 className="text-xl font-bold text-blue-600">PREMIUM {yearlyCfg.name.toUpperCase()}</h3>
+                                {isCurrentPlan(PLAN_CODES.YEARLY) && (
+                                    <span className="text-[10px] font-bold bg-blue-100 text-blue-700 px-2.5 py-0.5 rounded-full">
+                                        Paket kamu
+                                    </span>
+                                )}
+                            </div>
+
+                            <div className="mb-6">
+                                <div className="text-3xl font-extrabold text-blue-700">
+                                    {formatCurrency(yearlyPrice)}
                                 </div>
-
-                                {/* Customer WhatsApp Phone Number (Optional) */}
-                                <div className="mb-4">
-                                    <label className="block text-xs font-bold text-gray-700 mb-1.5 flex items-center gap-1.5">
-                                        <Phone className="w-3.5 h-3.5 text-gray-500" />
-                                        Nomor WhatsApp Pembeli (Opsional)
-                                    </label>
-                                    <input
-                                        type="tel"
-                                        value={customerPhone}
-                                        onChange={(e) => setCustomerPhone(e.target.value)}
-                                        placeholder="Contoh: 082215322757"
-                                        className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                    />
-                                    <p className="text-[10px] text-gray-400 mt-1">Memudahkan admin saat memverifikasi atau menghubungi Anda.</p>
-                                </div>
-
-                                {/* Promo Code Input */}
-                                <div className="mb-5">
-                                    <label className="block text-xs font-bold text-gray-700 mb-1.5">Kode Promo / Diskon</label>
-                                    <div className="flex gap-2">
-                                        <div className="relative flex-1">
-                                            <Tag className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
-                                            <input
-                                                type="text"
-                                                value={promoCodeInput}
-                                                onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
-                                                placeholder="Contoh: HEMAT20 atau PROMO50"
-                                                className="w-full pl-9 pr-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs uppercase font-mono tracking-wider text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                            />
-                                        </div>
-                                        <button
-                                            type="button"
-                                            onClick={handleApplyPromo}
-                                            disabled={isVerifyingPromo || !promoCodeInput.trim()}
-                                            className="px-4 py-2.5 bg-gray-900 hover:bg-black text-white rounded-xl font-bold text-xs transition disabled:opacity-50"
-                                        >
-                                            {isVerifyingPromo ? 'Gunakan...' : 'Terapkan'}
-                                        </button>
-                                    </div>
-                                    {promoResult && (
-                                        <p className="text-[11px] font-medium text-green-600 mt-1.5 flex items-center">
-                                            <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
-                                            Kode promo {promoResult.code} berhasil diterapkan! ({promoResult.discount_value}% diskon)
-                                        </p>
-                                    )}
-                                    {promoError && (
-                                        <p className="text-[11px] font-medium text-red-600 mt-1.5 flex items-center">
-                                            <AlertCircle className="w-3.5 h-3.5 mr-1" />
-                                            {promoError}
-                                        </p>
-                                    )}
-                                </div>
-
-                                {/* Payment Method Selector Preview */}
-                                <div className="mb-5">
-                                    <label className="block text-xs font-bold text-gray-700 mb-2">Pilihan Metode Pembayaran</label>
-                                    <div className="grid grid-cols-3 gap-2">
-                                        <button
-                                            type="button"
-                                            onClick={() => setPaymentMethod('QRIS')}
-                                            className={`p-3 rounded-2xl border flex flex-col items-center justify-center text-xs transition ${
-                                                paymentMethod === 'QRIS'
-                                                    ? 'border-blue-600 bg-blue-50/50 text-blue-700 font-bold ring-2 ring-blue-600/20'
-                                                    : 'border-gray-200 text-gray-600 hover:bg-gray-50'
-                                            }`}
-                                        >
-                                            <QrCode className="w-5 h-5 mb-1 text-blue-600" />
-                                            <span className="font-bold">Barcode QRIS</span>
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            onClick={() => setPaymentMethod('E-Wallet')}
-                                            className={`p-3 rounded-2xl border flex flex-col items-center justify-center text-xs transition ${
-                                                paymentMethod === 'E-Wallet'
-                                                    ? 'border-emerald-600 bg-emerald-50/50 text-emerald-700 font-bold ring-2 ring-emerald-600/20'
-                                                    : 'border-gray-200 text-gray-600 hover:bg-gray-50'
-                                            }`}
-                                        >
-                                            <Wallet className="w-5 h-5 mb-1 text-emerald-600" />
-                                            <span className="font-bold">E-Wallet</span>
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            onClick={() => setPaymentMethod('Virtual Account')}
-                                            className={`p-3 rounded-2xl border flex flex-col items-center justify-center text-xs transition ${
-                                                paymentMethod === 'Virtual Account'
-                                                    ? 'border-purple-600 bg-purple-50/50 text-purple-700 font-bold ring-2 ring-purple-600/20'
-                                                    : 'border-gray-200 text-gray-600 hover:bg-gray-50'
-                                            }`}
-                                        >
-                                            <Building2 className="w-5 h-5 mb-1 text-purple-600" />
-                                            <span className="font-bold">Rekening BRI</span>
-                                        </button>
-                                    </div>
-                                    <p className="text-[10px] text-gray-400 mt-2 text-center">
-                                        {paymentMethod === 'QRIS' && 'Scan barcode dengan BCA Mobile, BRImo, DANA, GoPay, OVO, ShopeePay, dll.'}
-                                        {paymentMethod === 'E-Wallet' && 'Transfer saldo via DANA, GoPay, atau OVO ke 082215322757 a.n. Muhammad Arbain.'}
-                                        {paymentMethod === 'Virtual Account' && 'Transfer ke Rekening Bank BRI 362901036404538 a.n. Muhammad Arbain.'}
-                                    </p>
-                                </div>
-
-                                {/* Order Price Calculation Summary */}
-                                <div className="bg-gray-50 rounded-2xl p-4 mb-5 text-xs space-y-2 border border-gray-200">
-                                    <div className="flex justify-between text-gray-600">
-                                        <span>Harga Paket</span>
-                                        <span>{formatCurrency(selectedPlan.price)}</span>
-                                    </div>
-                                    <div className="flex justify-between text-gray-600">
-                                        <span>Diskon Promo</span>
-                                        <span className="text-green-600 font-semibold">
-                                            {promoResult ? `- ${formatCurrency(promoResult.discount_amount)}` : 'Rp0'}
-                                        </span>
-                                    </div>
-                                    <div className="border-t border-gray-200 pt-2 flex justify-between text-sm font-bold text-gray-900">
-                                        <span>Total Pembayaran</span>
-                                        <span className="text-blue-600 font-extrabold text-base">
-                                            {formatCurrency(promoResult ? promoResult.total_amount : selectedPlan.price)}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                {/* Notice */}
-                                <div className="bg-blue-50/80 border border-blue-200 rounded-xl px-4 py-3 text-xs text-blue-900 mb-5 flex items-start gap-2.5">
-                                    <Sparkles className="w-4 h-4 mt-0.5 flex-shrink-0 text-blue-600" />
-                                    <span>
-                                        Klik tombol di bawah untuk membuat pesanan, lalu barcode QRIS / rekening transfer akan langsung ditampilkan untuk Anda bayar.
+                                <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                    <span className="text-xs font-bold text-blue-800 bg-blue-100 px-2.5 py-0.5 rounded-full">
+                                        {yearlyCfg.durationDays} Hari
+                                    </span>
+                                    <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                                        ≈ {formatCurrency(yearlyPerMonth)}/bln
                                     </span>
                                 </div>
-
-                                {/* Pay Button */}
-                                <button
-                                    onClick={handlePayNow}
-                                    disabled={isProcessingPayment}
-                                    className="w-full py-4 rounded-xl font-bold text-sm bg-blue-600 hover:bg-blue-700 text-white transition shadow-lg shadow-blue-600/25 flex items-center justify-center active:scale-95 disabled:opacity-50"
-                                >
-                                    {isProcessingPayment ? (
-                                        <span className="flex items-center">
-                                            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></div>
-                                            Membuat Pesanan...
-                                        </span>
-                                    ) : (
-                                        <span className="flex items-center">
-                                            <Lock className="w-4 h-4 mr-2" />
-                                            Lanjutkan ke Pembayaran ({formatCurrency(promoResult ? promoResult.total_amount : selectedPlan.price)})
-                                        </span>
-                                    )}
-                                </button>
+                                {yearlySavingsPct > 0 && (
+                                    <p className="text-[11px] text-gray-600 mt-1">
+                                        Lebih hemat daripada <span className="line-through">{formatCurrency(monthlyPrice * 12)}</span>/tahun
+                                    </p>
+                                )}
                             </div>
-                        )}
+
+                            <ul className="space-y-3 text-xs text-gray-700 mb-6">
+                                <li className="flex items-start font-semibold text-gray-900">
+                                    <Check className="w-4 h-4 text-blue-600 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Transaksi, riwayat &amp; anggaran bulanan <strong>tanpa batas</strong>.</span>
+                                </li>
+                                <li className="flex items-start">
+                                    <Check className="w-4 h-4 text-blue-600 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Maks <strong>{yearlyCfg.limits.customCategoriesMax} kategori kustom</strong> &amp; <strong>{yearlyCfg.limits.ocrScansPerMonth} scan OCR/bulan</strong>.</span>
+                                </li>
+                                <li className="flex items-start">
+                                    <Check className="w-4 h-4 text-blue-600 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Grafik <strong>lengkap</strong> (bulanan, tahunan, bandingkan periode).</span>
+                                </li>
+                                <li className="flex items-start">
+                                    <Check className="w-4 h-4 text-blue-600 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Ekspor <strong>Excel &amp; CSV</strong> serta PDF <strong>bulanan &amp; tahunan</strong>.</span>
+                                </li>
+                                <li className="flex items-start">
+                                    <Check className="w-4 h-4 text-blue-600 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span><strong>Dukungan prioritas</strong> untuk kendala akun &amp; data.</span>
+                                </li>
+                                <li className="flex items-start font-semibold text-blue-900">
+                                    <Award className="w-4 h-4 text-blue-600 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Pilihan terbaik untuk pengelolaan sepanjang tahun.</span>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div>
+                            <button
+                                type="button"
+                                onClick={() => handleOpenCheckout(plans.find(p => p.code === PLAN_CODES.YEARLY) || DEFAULT_PLANS[2])}
+                                className="w-full py-3.5 rounded-xl font-bold text-xs bg-blue-600 hover:bg-blue-700 text-white transition shadow-lg shadow-blue-600/25 active:scale-95"
+                            >
+                                {isCurrentPlan(PLAN_CODES.YEARLY) ? 'Perpanjang Sekarang' : 'Beli Sekarang'}
+                            </button>
+                        </div>
                     </div>
+
+                    {/* 4. PREMIUM UNLIMITED (BEST VALUE) */}
+                    <div className={`bg-gradient-to-b from-slate-900 to-gray-900 text-white rounded-3xl p-6 border relative flex flex-col justify-between transition-all ${
+                        isCurrentPlan(PLAN_CODES.LIFETIME) ? 'border-orange-400 ring-4 ring-orange-400/25 shadow-2xl' : 'border-gray-800 shadow-xl hover:shadow-2xl'
+                    }`}>
+                        {/* Badge Best Value */}
+                        <div className="absolute top-0 right-6 -translate-y-1/2 bg-gradient-to-r from-orange-500 to-amber-500 text-white text-[10px] font-black tracking-wider uppercase px-3 py-1 rounded-full shadow-md">
+                            BEST VALUE • SEKALI BAYAR
+                        </div>
+
+                        <div>
+                            <div className="flex justify-between items-center mb-4">
+                                <h3 className="text-xl font-bold text-orange-400">{lifetimeCfg.name.toUpperCase()}</h3>
+                                {isCurrentPlan(PLAN_CODES.LIFETIME) && (
+                                    <span className="text-[10px] font-bold bg-orange-500/20 text-orange-300 border border-orange-400/40 px-2.5 py-0.5 rounded-full">
+                                        Paket kamu
+                                    </span>
+                                )}
+                            </div>
+
+                            <div className="mb-6">
+                                <div className="text-3xl font-extrabold text-orange-300">
+                                    {formatCurrency(lifetimePrice)}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                    <span className="text-xs font-bold text-slate-950 bg-orange-400 px-2.5 py-0.5 rounded-full uppercase tracking-wide">
+                                        Seumur Hidup
+                                    </span>
+                                </div>
+                                <p className="text-[11px] text-orange-100/80 mt-1">
+                                    Sekali bayar setara ~{breakEvenMonths} bulan paket bulanan
+                                </p>
+                            </div>
+
+                            <ul className="space-y-3 text-xs text-gray-200 mb-6">
+                                <li className="flex items-start font-semibold text-white">
+                                    <Check className="w-4 h-4 text-orange-400 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Transaksi, riwayat, anggaran &amp; <strong>kategori kustom tanpa batas</strong>.</span>
+                                </li>
+                                <li className="flex items-start">
+                                    <Check className="w-4 h-4 text-orange-400 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>OCR scan nota <strong>tanpa batas</strong> (pemakaian wajar maks {lifetimeCfg.limits.ocrScansPerMonth}/bulan).</span>
+                                </li>
+                                <li className="flex items-start">
+                                    <Check className="w-4 h-4 text-orange-400 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Grafik lengkap, ekspor <strong>Excel &amp; CSV</strong>, serta PDF bulanan/tahunan.</span>
+                                </li>
+                                <li className="flex items-start font-bold text-orange-200">
+                                    <Shield className="w-4 h-4 text-orange-400 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Akses seumur hidup tanpa perpanjangan.</span>
+                                </li>
+                                <li className="flex items-start">
+                                    <Check className="w-4 h-4 text-orange-400 mr-2 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span><strong>Dukungan prioritas</strong> selamanya.</span>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div>
+                            <button
+                                type="button"
+                                disabled={isCurrentPlan(PLAN_CODES.LIFETIME)}
+                                onClick={() => handleOpenCheckout(plans.find(p => p.code === PLAN_CODES.LIFETIME) || DEFAULT_PLANS[3])}
+                                className={`w-full py-3.5 rounded-xl font-bold text-xs transition active:scale-95 ${
+                                    isCurrentPlan(PLAN_CODES.LIFETIME)
+                                        ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40 cursor-default'
+                                        : 'bg-gradient-to-r from-orange-400 to-amber-500 hover:from-orange-500 hover:to-amber-600 text-slate-950 shadow-lg shadow-orange-500/25'
+                                }`}
+                            >
+                                {isCurrentPlan(PLAN_CODES.LIFETIME) ? (
+                                    <span className="inline-flex items-center justify-center gap-1.5">
+                                        <Check className="w-4 h-4" aria-hidden="true" /> Paket kamu
+                                    </span>
+                                ) : 'Beli Sekarang'}
+                            </button>
+                        </div>
+                    </div>
+
                 </div>
-            )}
+            </section>
+
+            {/* Feature Comparison Table (100% driven by src/config/plans.config.js) */}
+            <PlanComparisonTable
+                comparisonSections={comparisonSections}
+                isCurrentPlan={isCurrentPlan}
+            />
+                </>
+                );
+            })()}
+
+            {/* Checkout & Payment Gateway Modal */}
+            <CheckoutModal
+                selectedPlan={selectedPlan}
+                user={user}
+                paymentConfirmed={paymentConfirmed}
+                pendingOrder={pendingOrder}
+                setPendingOrder={setPendingOrder}
+                isProcessingPayment={isProcessingPayment}
+                isCheckingStatus={isCheckingStatus}
+                customerPhone={customerPhone}
+                setCustomerPhone={setCustomerPhone}
+                promoCodeInput={promoCodeInput}
+                setPromoCodeInput={setPromoCodeInput}
+                promoResult={promoResult}
+                promoError={promoError}
+                isVerifyingPromo={isVerifyingPromo}
+                paymentMethod={paymentMethod}
+                setPaymentMethod={setPaymentMethod}
+                copiedField={copiedField}
+                countdown={countdown}
+                formatCountdown={formatCountdown}
+                formatCurrency={formatCurrency}
+                onClose={() => setSelectedPlan(null)}
+                onNavigateDashboard={() => { setSelectedPlan(null); navigate('/admin'); }}
+                onCopyText={handleCopyText}
+                onCheckStatus={handleCheckStatus}
+                onApplyPromo={handleApplyPromo}
+                onPayNow={handlePayNow}
+            />
         </main>
     );
 };

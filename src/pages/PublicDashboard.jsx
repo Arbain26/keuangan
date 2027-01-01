@@ -1,15 +1,12 @@
 import { useEffect, useState, useMemo, useCallback } from 'react';
-import { fetchTransactions } from '../lib/api';
-import { supabase } from '../lib/supabaseClient';
-import { getUserSubscriptionStatus } from '../utils/subscriptionEngine';
+import { fetchPublicTransactions } from '../lib/api';
 import { calculateStats, parseSafeDate } from '../utils/calculations';
 import { normalizeCategory } from '../utils/format';
-import { Link, useNavigate } from 'react-router-dom';
-import { BarChart3, AlertTriangle, Quote, PieChart, PiggyBank, Lightbulb, Sparkles, Search, ChevronLeft, ChevronRight, X, Lock, RefreshCw } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { LogIn, TrendingUp, ShieldCheck, BarChart3, ArrowDown, AlertTriangle, Quote, PieChart, PiggyBank, Lightbulb, Sparkles, Search, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useLanguage } from '../hooks/useLanguage';
 import { usePageTitle } from '../hooks/usePageTitle';
-import { PublicNavbar } from '../components/PublicNavbar';
 import {
     Chart as ChartJS,
     CategoryScale,
@@ -62,10 +59,7 @@ const SAMPLE_PUBLIC_TRANSACTIONS = [
 const PublicDashboard = () => {
     const { t, lang, formatCurrency, formatDate, formatCompact } = useLanguage();
     usePageTitle('public.title');
-    const navigate = useNavigate();
 
-    const [user, setUser] = useState(null);
-    const [userSub, setUserSub] = useState(null);
     const [stats, setStats] = useState({
         weeklyExpense: 0,
         monthlyExpense: 0,
@@ -77,111 +71,36 @@ const PublicDashboard = () => {
         monthlyChartDataIncome: Array(12).fill(0)
     });
     const [transactions, setTransactions] = useState([]);
-    const [isDemoMode, setIsDemoMode] = useState(true);
+    const [isDemoMode, setIsDemoMode] = useState(false);
     const [loading, setLoading] = useState(true);
-    const [errorMsg, setErrorMsg] = useState('');
     const [activePeriod, setActivePeriod] = useState('all'); // all | week | month | year
     const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
     const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
     const [searchQuery, setSearchQuery] = useState('');
     const [typeFilter, setTypeFilter] = useState('all'); // all | pemasukan | pengeluaran
-    const [categoryFilter, setCategoryFilter] = useState('all');
-    const [lastUpdated, setLastUpdated] = useState(null);
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 10;
 
-    const loadDashboardData = useCallback(async (authUser) => {
-        setLoading(true);
-        setErrorMsg('');
-        const refDate = new Date(selectedYear, selectedMonth, 1);
-
-        if (!authUser) {
-            setTransactions(SAMPLE_PUBLIC_TRANSACTIONS);
-            setIsDemoMode(true);
-            setUserSub(null);
-            setStats(calculateStats(SAMPLE_PUBLIC_TRANSACTIONS, refDate));
-            setLastUpdated(new Date());
-            setLoading(false);
-            return;
-        }
-
-        try {
-            const [data, sub] = await Promise.all([
-                fetchTransactions(),
-                getUserSubscriptionStatus(authUser.id, authUser.email)
-            ]);
-            const safeData = Array.isArray(data) ? data : [];
-            setTransactions(safeData);
-            setIsDemoMode(false);
-            setUserSub(sub);
-            setStats(calculateStats(safeData, refDate));
-            setLastUpdated(new Date());
-        } catch (err) {
-            setErrorMsg(err?.message || t('public.errorLoading'));
-            setTransactions([]);
-        } finally {
-            setLoading(false);
-        }
-    }, [selectedMonth, selectedYear, t]);
-
     useEffect(() => {
-        let mounted = true;
-        const init = async () => {
-            if (!supabase) {
-                if (mounted) await loadDashboardData(null);
-                return;
+        const loadData = async () => {
+            setLoading(true);
+            const data = await fetchPublicTransactions();
+            const refDate = new Date(selectedYear, selectedMonth, 1);
+
+            if (data && data.length > 0) {
+                setTransactions(data);
+                setIsDemoMode(false);
+                setStats(calculateStats(data, refDate));
+            } else {
+                setTransactions(SAMPLE_PUBLIC_TRANSACTIONS);
+                setIsDemoMode(true);
+                setStats(calculateStats(SAMPLE_PUBLIC_TRANSACTIONS, refDate));
             }
-            const { data: { user: currentUser } } = await supabase.auth.getUser();
-            if (mounted) {
-                setUser(currentUser || null);
-                await loadDashboardData(currentUser || null);
-            }
+            setLoading(false);
         };
-        init();
 
-        if (!supabase) return () => { mounted = false; };
-        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-            const nextUser = session?.user || null;
-            setUser(nextUser);
-            // Langsung bersihkan data sebelumnya saat logout atau ganti akun
-            setTransactions([]);
-            loadDashboardData(nextUser);
-        });
-
-        return () => {
-            mounted = false;
-            subscription?.unsubscribe();
-        };
-    }, [loadDashboardData]);
-
-    const handleLogout = async () => {
-        if (supabase) {
-            await supabase.auth.signOut();
-        }
-        setUser(null);
-        setUserSub(null);
-        setTransactions(SAMPLE_PUBLIC_TRANSACTIONS);
-        setIsDemoMode(true);
-        setStats(calculateStats(SAMPLE_PUBLIC_TRANSACTIONS, new Date(selectedYear, selectedMonth, 1)));
-        navigate('/dashboard-publik', { replace: true });
-    };
-
-    // Pastikan data pribadi tidak muncul saat menekan tombol Back (bfcache) setelah logout
-    useEffect(() => {
-        const handlePageShow = async () => {
-            if (!supabase) return;
-            const { data: { session } } = await supabase.auth.getSession();
-            if (!session?.user) {
-                setUser(null);
-                setUserSub(null);
-                loadDashboardData(null);
-            }
-        };
-        window.addEventListener('pageshow', handlePageShow);
-        return () => window.removeEventListener('pageshow', handlePageShow);
-    }, [loadDashboardData]);
-
-    const isFreeUser = Boolean(user && (!userSub || userSub.plan_code === 'FREE' || userSub.subscription_status !== 'ACTIVE'));
+        loadData();
+    }, [selectedMonth, selectedYear]);
 
     const monthShortLabels = useMemo(() => MONTH_SHORT[lang] || MONTH_SHORT.id, [lang]);
     const monthFullLabels = useMemo(() => MONTH_NAMES[lang] || MONTH_NAMES.id, [lang]);
@@ -237,7 +156,7 @@ const PublicDashboard = () => {
                 },
                 ticks: {
                     color: '#6b7280',
-                    callback: (value) => 'Rp ' + formatCompact(value)
+                    callback: (value) => (lang === 'en' ? 'IDR ' : 'Rp ') + formatCompact(value)
                 }
             },
             x: {
@@ -249,9 +168,14 @@ const PublicDashboard = () => {
                 }
             }
         }
-    }), [formatCurrency, formatCompact]);
+    }), [formatCurrency, formatCompact, lang]);
 
-
+    const getCategoryDisplay = useCallback((category, type) => {
+        const rawCategory = normalizeCategory(category, type);
+        const key = `categories.${rawCategory}`;
+        const translated = t(key);
+        return translated !== key ? translated : capitalizeText(category || rawCategory);
+    }, [t]);
 
     const getFinancialHealth = (income, expense) => {
         if (income === 0) return { status: 'neutral', message: '' };
@@ -264,69 +188,45 @@ const PublicDashboard = () => {
     const weeklyHealth = getFinancialHealth(stats.weeklyIncome, stats.weeklyExpense);
     const monthlyHealth = getFinancialHealth(stats.monthlyIncome, stats.monthlyExpense);
 
-    const filteredTransactions = useMemo(() => {
-        const now = new Date();
-        const thirtyDaysAgo = new Date(now);
-        thirtyDaysAgo.setDate(now.getDate() - 30);
-        thirtyDaysAgo.setHours(0, 0, 0, 0);
-
+    const periodTransactions = useMemo(() => {
         return transactions.filter(tItem => {
             const tDate = parseSafeDate(tItem.date);
             const tMonth = tDate.getMonth();
             const tYear = tDate.getFullYear();
+            const now = new Date();
 
-            // Paket Free hanya bisa melihat riwayat 30 hari terakhir
-            if (isFreeUser && tDate < thirtyDaysAgo) return false;
-
-            let matchesPeriod = true;
             if (activePeriod === 'week') {
                 const startOfWeek = new Date(now);
                 const day = now.getDay() || 7;
                 startOfWeek.setDate(now.getDate() - day + 1);
                 startOfWeek.setHours(0, 0, 0, 0);
-                matchesPeriod = tDate >= startOfWeek;
-            } else if (activePeriod === 'month') {
-                matchesPeriod = tMonth === selectedMonth && tYear === selectedYear;
-            } else if (activePeriod === 'year') {
-                matchesPeriod = tYear === selectedYear;
+                return tDate >= startOfWeek;
             }
+            if (activePeriod === 'month') {
+                return tMonth === selectedMonth && tYear === selectedYear;
+            }
+            if (activePeriod === 'year') {
+                return tYear === selectedYear;
+            }
+            return true;
+        });
+    }, [transactions, activePeriod, selectedMonth, selectedYear]);
 
-            if (!matchesPeriod) return false;
+    const filteredTransactions = useMemo(() => {
+        return periodTransactions.filter(tItem => {
             if (typeFilter !== 'all' && tItem.type !== typeFilter) return false;
-            if (categoryFilter !== 'all' && normalizeCategory(tItem.category, tItem.type) !== categoryFilter) return false;
 
             if (searchQuery.trim()) {
                 const q = searchQuery.toLowerCase().trim();
                 const desc = (tItem.description || '').toLowerCase();
-                const cat = (tItem.category || '').toLowerCase();
-                if (!desc.includes(q) && !cat.includes(q)) return false;
+                const rawCat = (tItem.category || '').toLowerCase();
+                const labelCat = getCategoryDisplay(tItem.category, tItem.type).toLowerCase();
+                if (!desc.includes(q) && !rawCat.includes(q) && !labelCat.includes(q)) return false;
             }
 
             return true;
         });
-    }, [transactions, activePeriod, selectedMonth, selectedYear, typeFilter, categoryFilter, searchQuery, isFreeUser]);
-
-    const availableCategories = useMemo(() => {
-        const set = new Set();
-        transactions.forEach(tItem => {
-            set.add(normalizeCategory(tItem.category, tItem.type));
-        });
-        return Array.from(set).sort();
-    }, [transactions]);
-
-    const periodSummary = useMemo(() => {
-        const inc = filteredTransactions.filter(tItem => tItem.type === 'pemasukan').reduce((acc, tItem) => acc + Number(tItem.amount || 0), 0);
-        const exp = filteredTransactions.filter(tItem => tItem.type === 'pengeluaran').reduce((acc, tItem) => acc + Number(tItem.amount || 0), 0);
-        return { income: inc, expense: exp, count: filteredTransactions.length };
-    }, [filteredTransactions]);
-
-    const weeklyCount = useMemo(() => {
-        const now = new Date();
-        const oneWeekAgo = new Date(now);
-        oneWeekAgo.setDate(now.getDate() - 7);
-        oneWeekAgo.setHours(0, 0, 0, 0);
-        return transactions.filter(tItem => parseSafeDate(tItem.date) >= oneWeekAgo).length;
-    }, [transactions]);
+    }, [periodTransactions, typeFilter, searchQuery, getCategoryDisplay]);
 
     const totalPages = Math.max(1, Math.ceil(filteredTransactions.length / itemsPerPage));
     const safePage = currentPage > totalPages ? 1 : currentPage;
@@ -335,24 +235,23 @@ const PublicDashboard = () => {
         return filteredTransactions.slice(start, start + itemsPerPage);
     }, [filteredTransactions, safePage, itemsPerPage]);
 
-    const publicIncome = useMemo(() => transactions.filter(tItem => tItem.type === 'pemasukan').reduce((acc, tItem) => acc + Number(tItem.amount), 0), [transactions]);
-    const publicExpense = useMemo(() => transactions.filter(tItem => tItem.type === 'pengeluaran').reduce((acc, tItem) => acc + Number(tItem.amount), 0), [transactions]);
+    const publicIncome = useMemo(() => periodTransactions.filter(tItem => tItem.type === 'pemasukan').reduce((acc, tItem) => acc + Number(tItem.amount), 0), [periodTransactions]);
+    const publicExpense = useMemo(() => periodTransactions.filter(tItem => tItem.type === 'pengeluaran').reduce((acc, tItem) => acc + Number(tItem.amount), 0), [periodTransactions]);
     const publicBalance = publicIncome - publicExpense;
 
     const expenseByCategory = useMemo(() => {
         const result = {};
-        filteredTransactions.forEach(tItem => {
+        periodTransactions.forEach(tItem => {
             if (tItem.type === 'pengeluaran') {
-                const rawCategory = normalizeCategory(tItem.category, tItem.type);
-                const categoryLabel = t(`categories.${rawCategory}`) || capitalizeText(rawCategory);
+                const categoryLabel = getCategoryDisplay(tItem.category, tItem.type);
                 result[categoryLabel] = (result[categoryLabel] || 0) + Number(tItem.amount);
             }
         });
         return result;
-    }, [filteredTransactions, t]);
+    }, [periodTransactions, getCategoryDisplay]);
 
-    const doughnutLabels = Object.keys(expenseByCategory);
-    const doughnutData = Object.values(expenseByCategory);
+    const doughnutLabels = useMemo(() => Object.keys(expenseByCategory), [expenseByCategory]);
+    const doughnutData = useMemo(() => Object.values(expenseByCategory), [expenseByCategory]);
 
     const categoryChartData = useMemo(() => ({
         labels: doughnutLabels.length > 0 ? doughnutLabels : [t('public.noExpenseData')],
@@ -419,65 +318,93 @@ const PublicDashboard = () => {
 
     return (
         <div className="min-h-screen bg-white text-gray-900 font-sans">
-            <PublicNavbar user={user} onLogout={handleLogout} />
+            {/* Navbar */}
+            <nav className="fixed top-0 left-0 w-full bg-white/85 backdrop-blur-md z-50 border-b border-gray-100">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div className="flex justify-between h-16 items-center gap-2">
+                        <Link to="/" className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+                            <motion.img
+                                initial={{ scale: 0.8, opacity: 0 }}
+                                animate={{ scale: 1, opacity: 1 }}
+                                transition={{ duration: 0.5 }}
+                                src="/logo.jpg"
+                                alt={t('appName')}
+                                width="36"
+                                height="36"
+                                decoding="async"
+                                loading="eager"
+                                className="w-9 h-9 rounded-lg object-cover shadow-sm"
+                            />
+                            <h1 className="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-700 to-blue-500 whitespace-nowrap">
+                                {t('appName')}
+                            </h1>
+                        </Link>
+                        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+                            <Link to="/" className="hidden sm:inline-block text-gray-600 hover:text-blue-600 text-xs sm:text-sm font-medium px-2.5 py-1.5 rounded-lg hover:bg-gray-50 transition whitespace-nowrap">
+                                {lang === 'en' ? 'Home' : 'Beranda'}
+                            </Link>
+                            <Link to="/pricing" className="text-amber-600 hover:text-amber-700 text-xs sm:text-sm font-bold transition flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-amber-50 shrink-0">
+                                <Sparkles className="w-4 h-4 text-amber-500" />
+                                <span className="hidden md:inline whitespace-nowrap">{t('nav.upgradePremium')}</span>
+                            </Link>
+                            <Link
+                                to="/register"
+                                className="hidden md:inline-flex items-center text-xs font-semibold text-blue-600 hover:text-blue-700 px-3 py-1.5 rounded-full border border-blue-200 hover:bg-blue-50 transition whitespace-nowrap"
+                            >
+                                {t('home.register')}
+                            </Link>
+                            <Link
+                                to="/login"
+                                className="flex items-center gap-1.5 text-xs sm:text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 px-3 sm:px-3.5 py-1.5 rounded-full transition shadow-sm whitespace-nowrap shrink-0"
+                            >
+                                <LogIn className="w-3.5 h-3.5" />
+                                <span>{t('public.loginAdmin')}</span>
+                            </Link>
+                        </div>
+                    </div>
+                </div>
+            </nav>
 
             <main id="main-content">
-                {/* Header Section */}
-                <section className="pt-24 pb-8 px-4 bg-gradient-to-b from-blue-50/70 via-white to-gray-50 border-b border-gray-100">
-                    <div className="max-w-6xl mx-auto text-center">
+                {/* Hero Section */}
+                <section className="pt-28 pb-8 px-4 bg-gradient-to-b from-blue-50/70 via-white to-gray-50 border-b border-gray-100">
+                    <div className="max-w-7xl mx-auto text-center">
                         <motion.div
                             initial="hidden"
                             whileInView="visible"
                             viewport={{ once: true }}
                             variants={fadeInUp}
                         >
-                            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 mb-2 leading-tight">
-                                {t('nav.reports')}
-                            </h1>
+                            <span className="inline-flex items-center gap-2 py-1 px-3.5 rounded-full bg-blue-100/80 text-blue-700 text-xs font-bold tracking-wide uppercase mb-3 shadow-sm border border-blue-200">
+                                <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
+                                {t('home.badge')}
+                            </span>
+                            <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-slate-900 mb-3 leading-tight">
+                                {t('public.heroTitle')}
+                            </h2>
                             <p className="text-sm sm:text-base text-gray-600 max-w-2xl mx-auto leading-relaxed">
-                                {t('public.showingLatest')}
+                                {t('public.heroSubtitle')}
                             </p>
 
                             {isDemoMode ? (
-                                <div className="mt-4 inline-flex flex-wrap items-center justify-center gap-2 px-4 py-2 bg-amber-50 border border-amber-200 rounded-full text-xs text-amber-800 font-medium">
-                                    <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                                    <span className="font-bold">{t('public.demoLabel')}</span>
-                                    <span>• {t('public.demoDesc')}</span>
-                                    <Link to="/login" className="font-bold underline text-blue-700 hover:text-blue-900 ml-1">
-                                        {t('home.login')}
-                                    </Link>
-                                    <span>/</span>
-                                    <Link to="/register" className="font-bold underline text-blue-700 hover:text-blue-900">
-                                        {t('home.register')}
+                                <div className="mt-4 inline-flex flex-wrap justify-center items-center gap-2 px-4 py-2 bg-blue-50 border border-blue-200 rounded-full text-xs text-blue-700 font-medium">
+                                    <Sparkles className="w-3.5 h-3.5 text-blue-600 animate-pulse" />
+                                    <span>{lang === 'en' ? 'Transparency Simulation Preview.' : 'Pratinjau Simulasi Transparansi.'}</span>
+                                    <Link to="/register" className="font-bold underline text-blue-800 hover:text-blue-900 ml-1">
+                                        {lang === 'en' ? 'Start Tracking Your Finances' : 'Mulai Catat Keuangan Anda'}
                                     </Link>
                                 </div>
                             ) : (
-                                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-xs font-semibold text-gray-500">
-                                    <span className="bg-emerald-50 text-emerald-700 px-3 py-1.5 rounded-full border border-emerald-200 shadow-2xs font-bold">
-                                        {t('public.personalReport')}
+                                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-xs font-semibold text-gray-600">
+                                    <span className="bg-white px-3 py-1.5 rounded-full border border-gray-200 shadow-sm">
+                                        Total: <strong className="text-gray-900">{transactions.length}</strong> {t('records')}
                                     </span>
-                                    <span className="bg-white px-3 py-1.5 rounded-full border border-gray-200 shadow-2xs">
-                                        {t('public.totalLabel')}: <strong className="text-gray-900">{transactions.length}</strong> {t('records')}
+                                    <span className="bg-white px-3 py-1.5 rounded-full border border-gray-200 shadow-sm">
+                                        Status: <strong className="text-emerald-600 font-bold">● {lang === 'en' ? 'Connected to Supabase' : 'Terhubung Supabase'}</strong>
                                     </span>
-                                    {lastUpdated && (
-                                        <span className="bg-white px-3 py-1.5 rounded-full border border-gray-200 shadow-2xs">
-                                            {t('public.updatedAt')}: <strong className="text-gray-800">{lastUpdated.toLocaleTimeString(lang === 'id' ? 'id-ID' : 'en-US', { hour: '2-digit', minute: '2-digit' })}</strong>
-                                        </span>
-                                    )}
-                                </div>
-                            )}
-
-                            {errorMsg && (
-                                <div className="mt-4 max-w-xl mx-auto p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between gap-2">
-                                    <span>{errorMsg}</span>
-                                    <button
-                                        type="button"
-                                        onClick={() => loadDashboardData(user)}
-                                        className="inline-flex items-center gap-1 font-bold underline cursor-pointer"
-                                    >
-                                        <RefreshCw className="w-3 h-3" />
-                                        {t('public.retry')}
-                                    </button>
+                                    <span className="bg-white px-3 py-1.5 rounded-full border border-gray-200 shadow-sm">
+                                        {lang === 'en' ? 'Access:' : 'Akses:'} <strong className="text-blue-600">{lang === 'en' ? 'Public (No Login)' : 'Publik (Tanpa Login)'}</strong>
+                                    </span>
                                 </div>
                             )}
                         </motion.div>
@@ -485,14 +412,12 @@ const PublicDashboard = () => {
                 </section>
 
                 {/* Stats Section */}
-                <section id="stats-section" className="py-8 sm:py-10 px-4 bg-gray-50/70">
-                    <motion.div
-                        initial="hidden"
-                        whileInView="visible"
-                        viewport={{ once: true }}
-                        variants={fadeInUp}
-                        className="max-w-6xl mx-auto"
-                    >
+                <section id="stats-section" className="scroll-mt-20 py-8 sm:py-12 px-4 bg-gray-50/70">
+                    <div className="max-w-7xl mx-auto">
+                        <div className="text-center mb-10">
+                            <h2 className="text-3xl font-bold text-gray-900 mb-3">{t('nav.reports')}</h2>
+                            <p className="text-gray-600">{t('public.heroSubtitle')}</p>
+                        </div>
 
                         <div className="flex flex-col gap-6 mb-10">
                             {/* Quick Period Filter Buttons */}
@@ -505,8 +430,10 @@ const PublicDashboard = () => {
                                 ].map((period) => (
                                     <button
                                         key={period.id}
+                                        type="button"
                                         onClick={() => {
                                             setActivePeriod(period.id);
+                                            setCurrentPage(1);
                                             if (period.id === 'month' || period.id === 'all') {
                                                 setSelectedMonth(new Date().getMonth());
                                                 setSelectedYear(new Date().getFullYear());
@@ -514,7 +441,7 @@ const PublicDashboard = () => {
                                         }}
                                         className={`px-4 py-2 text-sm font-bold rounded-full transition-all border ${activePeriod === period.id
                                             ? 'bg-blue-600 text-white border-blue-600 shadow-lg shadow-blue-200'
-                                            : 'bg-white text-gray-500 border-gray-200 hover:border-blue-400 hover:text-blue-600'
+                                            : 'bg-white text-gray-600 border-gray-200 hover:border-blue-400 hover:text-blue-600'
                                             }`}
                                     >
                                         {period.label}
@@ -522,21 +449,21 @@ const PublicDashboard = () => {
                                 ))}
                             </div>
 
-                            {/* Custom Month/Year Dropdowns (hidden when 'all' is selected) */}
-                            {activePeriod !== 'all' && (
+                            {/* Custom Month/Year Dropdowns */}
                             <div className="flex flex-col sm:flex-row justify-center items-center gap-4 bg-white p-6 rounded-2xl border-2 border-blue-50 shadow-sm max-w-xl mx-auto w-full">
                                 <div className="flex items-center gap-2 mb-2 sm:mb-0">
-                                    <span className="text-blue-600 font-bold text-xs uppercase tracking-wider">{t('public.filterLabel')}:</span>
+                                    <span className="text-blue-600 font-bold text-xs uppercase tracking-wider">{lang === 'en' ? 'Period:' : 'Periode:'}</span>
                                 </div>
                                 <div className="flex-1 w-full">
                                     <label htmlFor="select-month" className="block text-[10px] font-bold text-gray-700 uppercase mb-1 ml-1">{t('period.month')}</label>
                                     <select
                                         id="select-month"
-                                        aria-label="Pilih Bulan Data Transaksi"
+                                        aria-label={t('period.month')}
                                         value={selectedMonth}
                                         onChange={(e) => {
                                             setSelectedMonth(parseInt(e.target.value));
                                             setActivePeriod('month');
+                                            setCurrentPage(1);
                                         }}
                                         className="w-full bg-gray-50 border border-gray-200 text-gray-900 rounded-xl px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none transition cursor-pointer hover:border-blue-300"
                                     >
@@ -549,11 +476,12 @@ const PublicDashboard = () => {
                                     <label htmlFor="select-year" className="block text-[10px] font-bold text-gray-700 uppercase mb-1 ml-1">{t('period.year')}</label>
                                     <select
                                         id="select-year"
-                                        aria-label="Pilih Tahun Data Transaksi"
+                                        aria-label={t('period.year')}
                                         value={selectedYear}
                                         onChange={(e) => {
                                             setSelectedYear(parseInt(e.target.value));
                                             setActivePeriod('year');
+                                            setCurrentPage(1);
                                         }}
                                         className="w-full bg-gray-50 border border-gray-200 text-gray-900 rounded-xl px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none transition cursor-pointer hover:border-blue-300"
                                     >
@@ -563,7 +491,6 @@ const PublicDashboard = () => {
                                     </select>
                                 </div>
                             </div>
-                            )}
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
@@ -601,18 +528,18 @@ const PublicDashboard = () => {
                                 <div className="space-y-1.5 border-t border-white/20 pt-3 mt-4">
                                     <div className="flex justify-between text-xs text-blue-100">
                                         <span>{t('public.totalIncome')}:</span>
-                                        <span className="font-bold text-green-300">{loading ? '...' : formatCurrency(publicIncome)}</span>
+                                        <span className="font-bold text-emerald-200">{loading ? '...' : formatCurrency(publicIncome)}</span>
                                     </div>
                                     <div className="flex justify-between text-xs text-blue-100">
                                         <span>{t('public.totalExpense')}:</span>
-                                        <span className="font-bold text-red-300">{loading ? '...' : formatCurrency(publicExpense)}</span>
+                                        <span className="font-bold text-rose-200">{loading ? '...' : formatCurrency(publicExpense)}</span>
                                     </div>
                                 </div>
                             </div>
 
                             {/* Card 1: Weekly */}
-                            <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition">
-                                <p className="text-sm font-medium text-gray-400 uppercase tracking-widest mb-4">{t('public.week')}</p>
+                            <div className="bg-white p-7 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition flex flex-col justify-between">
+                                <p className="text-sm font-semibold text-gray-500 uppercase tracking-widest mb-4">{t('public.week')}</p>
                                 <div className="space-y-4">
                                     <div>
                                         <p className="text-xs text-green-600 font-bold uppercase">{t('type.income')}</p>
@@ -627,39 +554,39 @@ const PublicDashboard = () => {
                                         </h3>
                                     </div>
                                 </div>
-                                <div className="mt-4 text-gray-400 text-xs">
-                                    {weeklyCount} {t('records')}
+                                <div className="mt-4 text-gray-500 text-xs">
+                                    {lang === 'en' ? 'Last 7 days' : '7 hari terakhir'}
                                 </div>
                             </div>
 
                             {/* Card 2: Monthly */}
-                            <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition relative overflow-hidden">
+                            <div className="bg-white p-7 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition relative overflow-hidden flex flex-col justify-between">
                                 <div className="absolute top-0 right-0 p-4 opacity-5">
                                     <BarChart3 className="w-24 h-24" />
                                 </div>
-                                <p className="text-sm font-medium text-gray-400 uppercase tracking-widest mb-4">{t('public.month')}</p>
+                                <p className="text-sm font-semibold text-gray-500 uppercase tracking-widest mb-4">{t('public.month')}</p>
                                 <div className="space-y-4">
                                     <div>
                                         <p className="text-xs text-green-600 font-bold uppercase">{t('type.income')}</p>
-                                        <h3 className="text-2xl font-bold text-green-600">
+                                        <h3 className="text-xl font-bold text-green-600">
                                             {loading ? '...' : formatCurrency(stats.monthlyIncome)}
                                         </h3>
                                     </div>
                                     <div className="border-t pt-2">
                                         <p className="text-xs text-red-600 font-bold uppercase">{t('type.expense')}</p>
-                                        <h3 className="text-2xl font-bold text-red-600">
+                                        <h3 className="text-xl font-bold text-red-600">
                                             {loading ? '...' : formatCurrency(stats.monthlyExpense)}
                                         </h3>
                                     </div>
                                 </div>
-                                <div className="mt-4 text-gray-400 text-xs">
+                                <div className="mt-4 text-gray-500 text-xs">
                                     {activePeriod === 'month' ? `${monthFullLabels[selectedMonth]} ${selectedYear}` : t('period.month')}
                                 </div>
                             </div>
 
                             {/* Card 3: Yearly */}
-                            <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition">
-                                <p className="text-sm font-medium text-gray-400 uppercase tracking-widest mb-4">{t('public.year')}</p>
+                            <div className="bg-white p-7 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition flex flex-col justify-between">
+                                <p className="text-sm font-semibold text-gray-500 uppercase tracking-widest mb-4">{t('public.year')}</p>
                                 <div className="space-y-4">
                                     <div>
                                         <p className="text-xs text-green-600 font-bold uppercase">{t('type.income')}</p>
@@ -674,43 +601,25 @@ const PublicDashboard = () => {
                                         </h3>
                                     </div>
                                 </div>
-                                <div className="mt-4 text-gray-400 text-xs">
+                                <div className="mt-4 text-gray-500 text-xs">
                                     {activePeriod === 'year' ? `${t('period.year')} ${selectedYear}` : t('period.year')}
                                 </div>
                             </div>
                         </div>
 
                         {/* Chart Section Grid */}
-                        {isFreeUser ? (
-                            <div className="bg-white p-8 rounded-3xl shadow-sm border border-gray-200 text-center">
-                                <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto mb-3">
-                                    <Lock className="w-6 h-6" />
-                                </div>
-                                <h3 className="text-lg font-bold text-gray-900 mb-1">{t('public.chartsLockedTitle')}</h3>
-                                <p className="text-sm text-gray-500 max-w-md mx-auto mb-4">{t('public.chartsLockedDesc')}</p>
-                                <Link
-                                    to="/pricing"
-                                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs transition shadow-xs"
-                                >
-                                    <Sparkles className="w-4 h-4" />
-                                    <span>{t('nav.upgradePremium')}</span>
-                                </Link>
-                            </div>
-                        ) : (
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                             {/* Bar Chart (Income vs Expense) */}
-                            <div className="lg:col-span-2 bg-white p-8 rounded-3xl shadow-lg border border-gray-100">
-                                <div className="flex justify-between items-end mb-8">
+                            <div className="lg:col-span-2 min-w-0 bg-white p-6 sm:p-8 rounded-3xl shadow-lg border border-gray-100">
+                                <div className="flex justify-between items-end mb-6">
                                     <div>
                                         <h3 className="text-xl font-bold text-gray-900">{t('public.chartTitle', { year: selectedYear })}</h3>
-                                        <p className="text-gray-500 text-sm mt-1">
-                                            {t('public.chartSubtitle')} ({periodSummary.count} {t('records')})
-                                        </p>
+                                        <p className="text-gray-500 text-sm mt-1">{t('chart.summaryLabel', { year: selectedYear })}</p>
                                     </div>
                                 </div>
-                                <div className="h-80 w-full">
+                                <div className="relative h-80 w-full">
                                     {loading ? (
-                                        <div className="h-full flex items-center justify-center text-gray-400 bg-gray-50 rounded-xl">{t('public.loadingData')}</div>
+                                        <div className="h-full flex items-center justify-center text-gray-500 bg-gray-50 rounded-xl">{t('public.loadingData')}</div>
                                     ) : (
                                         <Bar options={chartOptions} data={chartData} />
                                     )}
@@ -718,21 +627,20 @@ const PublicDashboard = () => {
                             </div>
 
                             {/* Doughnut Chart (Expense Category Breakdown) */}
-                            <div className="bg-white p-8 rounded-3xl shadow-lg border border-gray-100">
-                                <div className="mb-8">
+                            <div className="min-w-0 bg-white p-6 sm:p-8 rounded-3xl shadow-lg border border-gray-100">
+                                <div className="mb-6">
                                     <h3 className="text-xl font-bold text-gray-900">{t('public.categoryBreakdown')}</h3>
-                                    <p className="text-gray-500 text-sm mt-1">{t('public.categorySubtitle')}</p>
+                                    <p className="text-gray-500 text-sm mt-1">{t('transactions.category')}</p>
                                 </div>
-                                <div className="h-64 w-full flex items-center justify-center">
+                                <div className="relative h-72 w-full">
                                     {loading ? (
-                                        <div className="h-full flex items-center justify-center text-gray-400 bg-gray-50 rounded-xl">{t('public.loadingData')}</div>
+                                        <div className="h-full flex items-center justify-center text-gray-500 bg-gray-50 rounded-xl">{t('public.loadingData')}</div>
                                     ) : (
                                         <Doughnut options={categoryChartOptions} data={categoryChartData} />
                                     )}
                                 </div>
                             </div>
                         </div>
-                        )}
 
                         {/* Recent Transactions Section */}
                         <div className="mt-12 bg-white rounded-3xl shadow-lg border border-gray-100 overflow-hidden">
@@ -740,7 +648,9 @@ const PublicDashboard = () => {
                                 <div>
                                     <h3 className="text-xl font-bold text-gray-900">{t('public.recentTransactions')}</h3>
                                     <p className="text-gray-500 text-sm mt-1">
-                                        {filteredTransactions.length} transaksi tercatat • Halaman {safePage} dari {totalPages}
+                                        {lang === 'en'
+                                            ? `${filteredTransactions.length} ${t('records')} • Page ${safePage} of ${totalPages}`
+                                            : `${filteredTransactions.length} transaksi tercatat • Halaman ${safePage} dari ${totalPages}`}
                                     </p>
                                 </div>
 
@@ -748,53 +658,40 @@ const PublicDashboard = () => {
                                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                                     {/* Search input */}
                                     <div className="relative w-full sm:w-64">
-                                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                                         <input
                                             type="text"
-                                            placeholder="Cari transaksi..."
+                                            placeholder={lang === 'en' ? 'Search transactions...' : 'Cari transaksi...'}
                                             value={searchQuery}
-                                            onChange={(e) => setSearchQuery(e.target.value)}
+                                            onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
                                             className="w-full pl-10 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:border-blue-500 focus:bg-white outline-none transition"
                                         />
                                         {searchQuery && (
                                             <button
-                                                onClick={() => setSearchQuery('')}
-                                                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-gray-400 hover:text-gray-600 rounded-full"
-                                                aria-label="Hapus pencarian"
+                                                type="button"
+                                                onClick={() => { setSearchQuery(''); setCurrentPage(1); }}
+                                                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-gray-500 hover:text-gray-700 rounded-full"
+                                                aria-label={lang === 'en' ? 'Clear search' : 'Hapus pencarian'}
                                             >
                                                 <X className="w-3.5 h-3.5" />
                                             </button>
                                         )}
                                     </div>
 
-                                    {/* Category filter dropdown */}
-                                    <select
-                                        value={categoryFilter}
-                                        onChange={(e) => setCategoryFilter(e.target.value)}
-                                        aria-label="Filter kategori"
-                                        className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-700 focus:border-blue-500 outline-none cursor-pointer"
-                                    >
-                                        <option value="all">{t('public.allCategories')}</option>
-                                        {availableCategories.map(cat => (
-                                            <option key={cat} value={cat}>
-                                                {t(`categories.${cat}`) || capitalizeText(cat)}
-                                            </option>
-                                        ))}
-                                    </select>
-
                                     {/* Type filter pills */}
                                     <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-xl">
                                         {[
-                                            { id: 'all', label: 'Semua' },
-                                            { id: 'pemasukan', label: '+ Masuk' },
-                                            { id: 'pengeluaran', label: '- Keluar' }
+                                            { id: 'all', label: t('all') },
+                                            { id: 'pemasukan', label: `+ ${t('transactions.income')}` },
+                                            { id: 'pengeluaran', label: `- ${t('transactions.expense')}` }
                                         ].map(item => (
                                             <button
                                                 key={item.id}
-                                                onClick={() => setTypeFilter(item.id)}
-                                                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
+                                                type="button"
+                                                onClick={() => { setTypeFilter(item.id); setCurrentPage(1); }}
+                                                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition whitespace-nowrap ${
                                                     typeFilter === item.id
-                                                        ? 'bg-white text-blue-600 shadow-xs'
+                                                        ? 'bg-white text-blue-600 shadow-sm'
                                                         : 'text-gray-600 hover:text-gray-900'
                                                 }`}
                                             >
@@ -809,32 +706,32 @@ const PublicDashboard = () => {
                                 <table className="min-w-full divide-y divide-gray-200">
                                     <thead className="bg-gray-50/50">
                                         <tr>
-                                            <th className="px-8 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">{t('transactions.date')}</th>
-                                            <th className="px-8 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">{t('transactions.category')}</th>
-                                            <th className="px-8 py-4 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">{t('transactions.amount')}</th>
+                                            <th className="px-4 sm:px-6 lg:px-8 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap">{t('transactions.date')}</th>
+                                            <th className="px-4 sm:px-6 lg:px-8 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap">{t('transactions.category')}</th>
+                                            <th className="px-4 sm:px-6 lg:px-8 py-4 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap">{t('transactions.amount')}</th>
                                         </tr>
                                     </thead>
                                     <tbody className="bg-white divide-y divide-gray-100">
                                         {loading ? (
-                                            <tr><td colSpan="3" className="px-8 py-8 text-center text-gray-500">{t('public.loadingData')}</td></tr>
+                                            <tr><td colSpan="3" className="px-4 sm:px-8 py-8 text-center text-gray-500">{t('public.loadingData')}</td></tr>
                                         ) : paginatedTransactions.map((tItem) => (
                                             <tr key={tItem.id} className="hover:bg-gray-50/50 transition">
-                                                <td className="px-8 py-4 whitespace-nowrap text-sm text-gray-600">
+                                                <td className="px-4 sm:px-6 lg:px-8 py-4 whitespace-nowrap text-sm text-gray-600">
                                                     {formatDate(tItem.date)}
                                                 </td>
-                                                <td className="px-8 py-4">
+                                                <td className="px-4 sm:px-6 lg:px-8 py-4">
                                                     <div className="text-sm font-medium text-gray-900">
-                                                        {t(`categories.${normalizeCategory(tItem.category, tItem.type)}`) || capitalizeText(tItem.category)}
+                                                        {getCategoryDisplay(tItem.category, tItem.type)}
                                                     </div>
-                                                    {tItem.description && tItem.description !== '-' && <div className="text-xs text-gray-400">{tItem.description}</div>}
+                                                    {tItem.description && tItem.description !== '-' && <div className="text-xs text-gray-500">{tItem.description}</div>}
                                                 </td>
-                                                <td className={`px-8 py-4 whitespace-nowrap text-right text-sm font-bold ${tItem.type === 'pemasukan' ? 'text-green-600' : 'text-red-500'}`}>
+                                                <td className={`px-4 sm:px-6 lg:px-8 py-4 whitespace-nowrap text-right text-sm font-bold ${tItem.type === 'pemasukan' ? 'text-green-600' : 'text-red-500'}`}>
                                                     {tItem.type === 'pemasukan' ? '+' : '-'} {formatCurrency(tItem.amount)}
                                                 </td>
                                             </tr>
                                         ))}
                                         {!loading && filteredTransactions.length === 0 && (
-                                            <tr><td colSpan="3" className="px-8 py-8 text-center text-gray-500 italic">{t('public.noTransactions')}</td></tr>
+                                            <tr><td colSpan="3" className="px-4 sm:px-8 py-8 text-center text-gray-500 italic">{t('public.noTransactions')}</td></tr>
                                         )}
                                     </tbody>
                                 </table>
@@ -844,14 +741,19 @@ const PublicDashboard = () => {
                             {!loading && totalPages > 1 && (
                                 <div className="p-4 bg-gray-50/75 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-600">
                                     <div>
-                                        Menampilkan <span className="font-bold text-gray-900">{(safePage - 1) * itemsPerPage + 1}</span> - <span className="font-bold text-gray-900">{Math.min(safePage * itemsPerPage, filteredTransactions.length)}</span> dari <span className="font-bold text-gray-900">{filteredTransactions.length}</span> transaksi
+                                        {lang === 'en' ? (
+                                            <>Showing <span className="font-bold text-gray-900">{(safePage - 1) * itemsPerPage + 1}</span> - <span className="font-bold text-gray-900">{Math.min(safePage * itemsPerPage, filteredTransactions.length)}</span> of <span className="font-bold text-gray-900">{filteredTransactions.length}</span> {t('records')}</>
+                                        ) : (
+                                            <>Menampilkan <span className="font-bold text-gray-900">{(safePage - 1) * itemsPerPage + 1}</span> - <span className="font-bold text-gray-900">{Math.min(safePage * itemsPerPage, filteredTransactions.length)}</span> dari <span className="font-bold text-gray-900">{filteredTransactions.length}</span> transaksi</>
+                                        )}
                                     </div>
                                     <div className="flex items-center gap-1.5">
                                         <button
+                                            type="button"
                                             onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
                                             disabled={safePage === 1}
                                             className="p-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
-                                            aria-label="Halaman Sebelumnya"
+                                            aria-label={lang === 'en' ? 'Previous Page' : 'Halaman Sebelumnya'}
                                         >
                                             <ChevronLeft className="w-4 h-4" />
                                         </button>
@@ -861,10 +763,11 @@ const PublicDashboard = () => {
                                                 <div key={p} className="flex items-center">
                                                     {idx > 0 && arr[idx - 1] !== p - 1 && <span className="px-1 text-gray-400">...</span>}
                                                     <button
+                                                        type="button"
                                                         onClick={() => setCurrentPage(p)}
                                                         className={`w-8 h-8 rounded-lg font-bold transition text-xs ${
                                                             safePage === p
-                                                                ? 'bg-blue-600 text-white shadow-xs'
+                                                                ? 'bg-blue-600 text-white shadow-sm'
                                                                 : 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-50'
                                                         }`}
                                                     >
@@ -873,10 +776,11 @@ const PublicDashboard = () => {
                                                 </div>
                                             ))}
                                         <button
+                                            type="button"
                                             onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))}
                                             disabled={safePage === totalPages}
                                             className="p-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
-                                            aria-label="Halaman Berikutnya"
+                                            aria-label={lang === 'en' ? 'Next Page' : 'Halaman Berikutnya'}
                                         >
                                             <ChevronRight className="w-4 h-4" />
                                         </button>
@@ -884,7 +788,7 @@ const PublicDashboard = () => {
                                 </div>
                             )}
                         </div>
-                    </motion.div>
+                    </div>
                 </section>
 
                 {/* Quote Section */}

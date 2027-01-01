@@ -36,8 +36,15 @@ export const fetchUserBudgets = async (userId) => {
             .select('category, monthly_limit')
             .eq('user_id', userId);
 
-        if (error || !data || data.length === 0) {
-            return Object.keys(cachedBudgets).length > 0 ? cachedBudgets : DEFAULT_CATEGORY_BUDGETS;
+        if (error) {
+            return Object.keys(cachedBudgets).length > 0 ? cachedBudgets : {};
+        }
+
+        if (!data || data.length === 0) {
+            try {
+                localStorage.setItem(localKey, JSON.stringify({}));
+            } catch { /* ignore */ }
+            return {};
         }
 
         const map = {};
@@ -67,29 +74,29 @@ export const saveCategoryBudget = async (userId, category, limit) => {
     const limitNum = Math.max(0, Number(limit) || 0);
     const localKey = getLocalStorageKey(userId);
 
-    // Update local cache
+    // Upsert into Supabase if available (propagate trigger errors like PLAN_LIMIT_EXCEEDED)
+    if (supabase && userId) {
+        const { error } = await supabase
+            .from('category_budgets')
+            .upsert({
+                user_id: userId,
+                category: catClean,
+                monthly_limit: limitNum,
+                updated_at: new Date().toISOString()
+            }, { onConflict: 'user_id,category' });
+
+        if (error) {
+            throw error;
+        }
+    }
+
+    // Update local cache only after server succeeds
     try {
         const current = JSON.parse(localStorage.getItem(localKey) || '{}');
         current[catClean] = limitNum;
         localStorage.setItem(localKey, JSON.stringify(current));
     } catch (e) {
         console.warn('Local storage budget update failed:', e);
-    }
-
-    // Upsert into Supabase if available
-    if (supabase && userId) {
-        try {
-            await supabase
-                .from('category_budgets')
-                .upsert({
-                    user_id: userId,
-                    category: catClean,
-                    monthly_limit: limitNum,
-                    updated_at: new Date().toISOString()
-                }, { onConflict: 'user_id,category' });
-        } catch (e) {
-            console.warn('Supabase budget save failed (using local fallback):', e);
-        }
     }
 
     return true;

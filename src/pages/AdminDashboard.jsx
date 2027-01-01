@@ -9,15 +9,30 @@ import {
     deleteAllTransactions 
 } from '../lib/api';
 import { 
-    Trash2, Upload, Award, Printer, Download, Target, Lock, Sparkles 
+    Trash2, Upload, Award, Printer, Download, Target, FileSpreadsheet 
 } from 'lucide-react';
-import { formatDate, normalizeCategory, formatNumberInput } from '../utils/format';
+import { normalizeCategory, formatNumberInput } from '../utils/format';
+import {
+    filterDashboardTransactions,
+    buildDashboardChartData,
+    buildCategoryBreakdown,
+} from '../utils/dashboardChartData';
 import { scanReceiptImage } from '../utils/receiptScanner';
 import { useLanguage } from '../hooks/useLanguage';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { PLAN_CODES, getPlanConfig, SUPPORT_EMAIL } from '../config/plans.config';
+import {
+    checkCustomCategoryAccess,
+    checkBudgetAccess,
+    checkChartAccess,
+    filterTransactionsByHistory,
+} from '../utils/planPolicy';
 import { 
     getUserSubscriptionStatus, 
     checkFeatureAccess, 
+    consumeFeatureQuota,
+    fetchHistorySummary,
+    parseServerLimitError,
     adminConfirmPayment,
     adminCancelPayment,
     adminRevokePremium,
@@ -34,6 +49,7 @@ import {
 import { fetchUserBudgets, saveCategoryBudget, deleteCategoryBudget } from '../utils/budgetEngine';
 import { exportToPdf } from '../utils/pdfExport';
 import { exportTransactionsToExcel, parseExcelTransactions } from '../utils/excelEngine';
+import { exportTransactionsToCsv } from '../utils/csvExport';
 import { validateTransaction } from '../schemas/transactionSchema';
 import { parseSafeDate } from '../utils/calculations';
 
@@ -49,6 +65,7 @@ import { FinancialReportsView } from '../components/dashboard/FinancialReportsVi
 import { DashboardAdminUserTable } from '../components/dashboard/DashboardAdminUserTable';
 import { EditUserModal } from '../components/dashboard/EditUserModal';
 import { LimitModal } from '../components/dashboard/LimitModal';
+import { PlanStatusBanners } from '../components/dashboard/PlanStatusBanners';
 import { ProfileSettingsView } from '../components/dashboard/ProfileSettingsView';
 import { BudgetManager } from '../components/BudgetManager';
 import { AdminSubscriptionCenter } from '../components/AdminSubscriptionCenter';
@@ -123,7 +140,8 @@ const AdminDashboard = () => {
     const [userSub, setUserSub] = useState(null);
     const [_usageLimits, setUsageLimits] = useState(DEFAULT_LIMITS);
     const [_plans, setPlans] = useState(DEFAULT_PLANS);
-    const isFreeUser = Boolean(user && !isSuperAdmin(user.email) && (!userSub || userSub.plan_code === 'FREE' || userSub.subscription_status !== 'ACTIVE'));
+    const [chartMode, setChartMode] = useState('basic');
+    const [historySummary, setHistorySummary] = useState(null);
     const [allSubscriptions, setAllSubscriptions] = useState([]);
     const [allOrders, setAllOrders] = useState([]);
     const [isConfirmingOrder, setIsConfirmingOrder] = useState(null);
@@ -182,7 +200,9 @@ const AdminDashboard = () => {
     const getCategoryLabel = (cat) => {
         if (!cat) return '-';
         const raw = cat.toLowerCase();
-        return t(`categories.${raw}`) || (cat.charAt(0).toUpperCase() + cat.slice(1));
+        const key = `categories.${raw}`;
+        const translated = t(key);
+        return translated !== key ? translated : (cat.charAt(0).toUpperCase() + cat.slice(1));
     };
 
     const getWeekdayLabel = (dateString, isShort = false) => {
@@ -213,7 +233,7 @@ const AdminDashboard = () => {
         try {
             const { data: { user: authUser } } = await supabase.auth.getUser();
             if (!authUser) {
-                window.location.href = '/admin-login';
+                window.location.href = '/login';
                 return;
             }
             setUser(authUser);
@@ -224,19 +244,22 @@ const AdminDashboard = () => {
             });
 
             const txData = await fetchTransactions();
-            setTransactions(Array.isArray(txData) ? txData : []);
+            const txList = Array.isArray(txData) ? txData : [];
+            setTransactions(txList);
 
-            const [subStatus, activePlans, limits, budgetMap] = await Promise.all([
-                getUserSubscriptionStatus(authUser.id),
+            const [subStatus, activePlans, limits, budgetMap, histSummary] = await Promise.all([
+                getUserSubscriptionStatus(authUser.id, authUser.email),
                 fetchPlans(),
                 fetchUsageLimits(),
-                fetchUserBudgets(authUser.id)
+                fetchUserBudgets(authUser.id),
+                fetchHistorySummary(authUser, txList),
             ]);
 
             setUserSub(subStatus);
             setPlans(activePlans);
             setUsageLimits(limits);
             setBudgets(budgetMap);
+            setHistorySummary(histSummary);
 
             if (isSuperAdmin(authUser.email)) {
                 const adminData = await fetchAdminData();
@@ -262,11 +285,6 @@ const AdminDashboard = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
         
-        if (isFreeUser && isCustomCategory) {
-            showToast('Kategori kustom hanya tersedia untuk pengguna Premium.', 'error');
-            return;
-        }
-
         const rawDigits = Number(formData.amount.toString().replace(/\D/g, '')) || 0;
         const amountCleaned = currency === 'USD' ? Math.round(rawDigits * exchangeRate) : rawDigits;
 
@@ -288,14 +306,31 @@ const AdminDashboard = () => {
         }
 
         if (!editingId) {
-            const access = await checkFeatureAccess(user, 'transaction', transactions.length);
+            const access = await checkFeatureAccess(user, 'transaction', {
+                transactions,
+                targetDate: validation.data.date,
+            });
             if (!access.allowed) {
                 setLimitModal({
-                    title: lang === 'en' ? 'Monthly Transaction Limit Exceeded' : 'Batas Transaksi Bulanan Terlampaui',
-                    message: t('limits.transactionLimit', { limit: access.limit }) || `Pengguna FREE memiliki batas ${access.limit} transaksi per bulan. Upgrade ke Paket Premium untuk transaksi tanpa batas!`
+                    title: 'Batas Transaksi Bulanan Tercapai',
+                    message: access.message || `Pengguna FREE memiliki batas ${access.limit} transaksi per bulan. Tingkatkan paket untuk transaksi tanpa batas.`,
                 });
                 return;
             }
+        }
+
+        const effectiveCode = isAdminUtama ? PLAN_CODES.LIFETIME : (userSub?.plan_code || PLAN_CODES.FREE);
+        const catAccess = checkCustomCategoryAccess({
+            planCode: effectiveCode,
+            category: validation.data.category,
+            existingTransactions: transactions,
+        });
+        if (!catAccess.allowed) {
+            setLimitModal({
+                title: 'Batas Kategori Kustom Tercapai',
+                message: catAccess.message,
+            });
+            return;
         }
 
         setIsSubmitting(true);
@@ -324,7 +359,15 @@ const AdminDashboard = () => {
             }
         } catch (error) {
             console.error('Error submitting transaction:', error);
-            showToast('Gagal menyimpan transaksi.', 'error');
+            const parsed = parseServerLimitError(error);
+            if (parsed.isPlanError) {
+                setLimitModal({
+                    title: 'Batas Paket Tercapai',
+                    message: parsed.message,
+                });
+            } else {
+                showToast('Gagal menyimpan transaksi.', 'error');
+            }
         } finally {
             setIsSubmitting(false);
         }
@@ -376,11 +419,25 @@ const AdminDashboard = () => {
     // Receipt OCR Upload
     const handleReceiptPhotoUpload = async (e) => {
         const file = e.target.files[0];
-        if (!file) return;
+        if (!file || isScanningReceipt) return;
+
+        const requestId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+            ? crypto.randomUUID()
+            : `ocr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
         setIsScanningReceipt(true);
-        setScanProgress('Mempersiapkan OCR...');
+        setScanProgress('Memeriksa kuota OCR...');
         try {
+            const quotaRes = await consumeFeatureQuota(user, 'ocr', requestId, { fileName: file.name });
+            if (!quotaRes.allowed) {
+                setLimitModal({
+                    title: 'Kuota Scan OCR Tercapai',
+                    message: quotaRes.message || 'Kuota scan bulan ini habis. Tingkatkan paket untuk menambah kuota.',
+                });
+                return;
+            }
+
+            setScanProgress('Mempersiapkan OCR...');
             const scanResult = await scanReceiptImage(file, (p) => setScanProgress(p));
             if (scanResult.success) {
                 const amountVal = scanResult.totalAmount || scanResult.estimatedAmount || 0;
@@ -398,7 +455,12 @@ const AdminDashboard = () => {
             }
         } catch (error) {
             console.error('Error OCR receipt scan:', error);
-            showToast('Gagal memindai nota.', 'error');
+            const parsed = parseServerLimitError(error);
+            if (parsed.isPlanError) {
+                setLimitModal({ title: 'Kuota Scan OCR Tercapai', message: parsed.message });
+            } else {
+                showToast('Gagal memindai nota.', 'error');
+            }
         } finally {
             setIsScanningReceipt(false);
             setScanProgress('');
@@ -409,9 +471,34 @@ const AdminDashboard = () => {
     // Budget Engine Handlers
     const handleSaveBudget = async (category, limit) => {
         if (!user) return;
-        await saveCategoryBudget(user.id, category, limit);
-        const updated = await fetchUserBudgets(user.id);
-        setBudgets(updated);
+        const effectiveCode = isAdminUtama ? PLAN_CODES.LIFETIME : (userSub?.plan_code || PLAN_CODES.FREE);
+        const isEditingExisting = Object.prototype.hasOwnProperty.call(budgets, category);
+        const access = checkBudgetAccess({
+            planCode: effectiveCode,
+            currentBudgetCount: Object.keys(budgets).length,
+            isEditingExisting,
+        });
+        if (!access.allowed) {
+            const err = new Error(access.message);
+            err.isPlanError = true;
+            err.code = access.code;
+            throw err;
+        }
+
+        try {
+            await saveCategoryBudget(user.id, category, limit);
+            const updated = await fetchUserBudgets(user.id);
+            setBudgets(updated);
+        } catch (error) {
+            const parsed = parseServerLimitError(error);
+            if (parsed.isPlanError) {
+                const err = new Error(parsed.message);
+                err.isPlanError = true;
+                err.code = parsed.code;
+                throw err;
+            }
+            throw error;
+        }
     };
 
     const handleDeleteBudget = async (category) => {
@@ -421,18 +508,14 @@ const AdminDashboard = () => {
         setBudgets(updated);
     };
 
-    // Excel Export & Import
+    // Excel & CSV Export + Import
     const handleExportExcel = async () => {
         try {
-            const currentMonthKey = new Date().toISOString().slice(0, 7);
-            const exportStorageKey = `keuangan_export_count_${user?.id || 'anon'}_${currentMonthKey}`;
-            const currentExports = parseInt(localStorage.getItem(exportStorageKey) || '0', 10);
-
-            const access = await checkFeatureAccess(user, 'export', currentExports);
-            if (!access.allowed) {
+            const quotaRes = await consumeFeatureQuota(user, 'export_xlsx');
+            if (!quotaRes.allowed) {
                 setLimitModal({
-                    title: lang === 'en' ? 'Monthly Export Limit Exceeded' : 'Batas Ekspor Excel Terlampaui',
-                    message: t('limits.exportLimit', { limit: access.limit }) || `Pengguna FREE memiliki batas ${access.limit} ekspor per bulan. Upgrade ke Paket Premium untuk ekspor tanpa batas!`
+                    title: 'Ekspor Excel Terbatas',
+                    message: quotaRes.message || 'Ekspor laporan tersedia mulai paket 1 Bulan. Tingkatkan paket untuk mengekspor data Anda.',
                 });
                 return;
             }
@@ -446,11 +529,38 @@ const AdminDashboard = () => {
                 ChartJS
             });
 
-            localStorage.setItem(exportStorageKey, (currentExports + 1).toString());
             showToast(t('export.success') || 'Laporan Excel berhasil diekspor!');
         } catch (error) {
             console.error('Error exporting to excel:', error);
             showToast(t('export.failed') || 'Gagal mengekspor laporan excel.', 'error');
+        }
+    };
+
+    const handleExportCsv = async () => {
+        try {
+            const quotaRes = await consumeFeatureQuota(user, 'export_csv');
+            if (!quotaRes.allowed) {
+                setLimitModal({
+                    title: 'Ekspor CSV Mulai Paket 1 Tahun',
+                    message: quotaRes.message || 'Ekspor format CSV tersedia mulai paket 1 Tahun.',
+                });
+                return;
+            }
+
+            if (!filteredTransactions || filteredTransactions.length === 0) {
+                showToast('Tidak ada transaksi untuk diekspor ke CSV.', 'error');
+                return;
+            }
+
+            exportTransactionsToCsv({
+                transactions: filteredTransactions,
+                currency,
+                exchangeRate,
+            });
+            showToast('Laporan CSV berhasil diunduh!');
+        } catch (error) {
+            console.error('Error exporting CSV:', error);
+            showToast('Gagal mengekspor laporan CSV.', 'error');
         }
     };
 
@@ -493,6 +603,18 @@ const AdminDashboard = () => {
     };
 
     const handleExportPdf = async () => {
+        const pdfFeatureType = (activePeriod === 'year' || activePeriod === 'all')
+            ? 'export_pdf_yearly'
+            : 'export_pdf_monthly';
+        const quotaRes = await consumeFeatureQuota(user, pdfFeatureType);
+        if (!quotaRes.allowed) {
+            setLimitModal({
+                title: 'Akses Ekspor PDF Terbatas',
+                message: quotaRes.message || 'Ekspor PDF tersedia mulai paket 1 Bulan.',
+            });
+            return;
+        }
+
         if (!filteredTransactions || filteredTransactions.length === 0) {
             showToast('Tidak ada transaksi untuk diekspor ke PDF.', 'error');
             return;
@@ -655,34 +777,22 @@ const AdminDashboard = () => {
 
     const handleLogout = async () => {
         await supabase.auth.signOut();
-        window.location.href = '/admin-login';
+        window.location.href = '/login';
     };
 
-    // Filter Logic
-    const filteredTransactions = transactions.filter(tx => {
-        const matchesSearch = (tx.category?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
-            (tx.description?.toLowerCase() || "").includes(searchTerm.toLowerCase());
-
-        const tDate = parseSafeDate(tx.date);
-        const now = new Date();
-
-        let matchesPeriod = true;
-        if (activePeriod === 'week') {
-            const startOfWeek = new Date(now);
-            const day = now.getDay() || 7;
-            startOfWeek.setDate(now.getDate() - day + 1);
-            startOfWeek.setHours(0, 0, 0, 0);
-            matchesPeriod = tDate >= startOfWeek;
-        } else if (activePeriod === 'month') {
-            const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-            matchesPeriod = tDate >= startOfMonth;
-        } else if (activePeriod === 'year') {
-            const startOfYear = new Date(now.getFullYear(), 0, 1);
-            matchesPeriod = tDate >= startOfYear;
-        }
-
-        return matchesSearch && matchesPeriod;
+    const effectivePlanCode = isAdminUtama
+        ? PLAN_CODES.LIFETIME
+        : (userSub?.plan_code || PLAN_CODES.FREE);
+    const planEntitlements = getPlanConfig(effectivePlanCode);
+    const historyCheck = filterTransactionsByHistory({
+        planCode: effectivePlanCode,
+        transactions,
     });
+    const visibleTransactions = historyCheck.visibleTransactions;
+    const hiddenHistoryCount = Math.max(historyCheck.hiddenCount, historySummary?.hidden || 0);
+
+    // Filter Logic (never deletes user rows; only restricts visible window per plan)
+    const filteredTransactions = filterDashboardTransactions(visibleTransactions, searchTerm, activePeriod);
 
     // Stats Calculation
     const totalIncome = filteredTransactions
@@ -693,59 +803,24 @@ const AdminDashboard = () => {
         .reduce((acc, tx) => acc + Number(tx.amount), 0);
     const balance = totalIncome - totalExpense;
 
-    // Line Chart Aggregation
-    const aggregatedFlow = {};
-    filteredTransactions.forEach(tx => {
-        const dateStr = formatDate(tx.date);
-        const amount = Number(tx.amount);
-        const net = tx.type === 'pemasukan' ? amount : -amount;
-        aggregatedFlow[dateStr] = (aggregatedFlow[dateStr] || 0) + net;
+    // Line Chart Aggregation (Basic / Yearly / Compare Periods)
+    const effectiveChartMode = planEntitlements.features.comparePeriods ? chartMode : 'basic';
+    const chartData = buildDashboardChartData({
+        effectiveChartMode,
+        visibleTransactions,
+        filteredTransactions,
+        emptyLabel: t('public.noExpenseData') || 'Belum Ada Data',
+        netCashflowLabel: t('public.netCashflow') || 'Arus Kas Bersih',
     });
-
-    const distinctDates = [];
-    filteredTransactions.forEach(tx => {
-        const dateStr = formatDate(tx.date);
-        if (!distinctDates.includes(dateStr)) distinctDates.push(dateStr);
-    });
-
-    const chartDates = distinctDates.slice(0, 7).reverse();
-    const chartNetFlows = chartDates.map(d => aggregatedFlow[d] || 0);
-
-    const chartData = {
-        labels: chartDates.length > 0 ? chartDates : [t('public.noExpenseData') || 'Belum Ada Data'],
-        datasets: [{
-            label: t('public.netCashflow') || 'Arus Kas Bersih',
-            data: chartNetFlows.length > 0 ? chartNetFlows : [0],
-            borderColor: '#3b82f6',
-            backgroundColor: 'rgba(59, 130, 246, 0.06)',
-            tension: 0.4,
-            fill: true,
-            pointRadius: 4,
-            pointHoverRadius: 6
-        }]
-    };
 
     // Doughnut Chart Data
-    const expenseByCategory = {};
-    filteredTransactions.forEach(tx => {
-        if (tx.type === 'pengeluaran') {
-            const category = normalizeCategory(tx.category, tx.type);
-            expenseByCategory[category] = (expenseByCategory[category] || 0) + Number(tx.amount);
-        }
-    });
-
+    const {
+        expenseByCategory,
+        topCategories,
+        totalExpenseAmount,
+    } = buildCategoryBreakdown(filteredTransactions);
     const doughnutLabels = Object.keys(expenseByCategory).map(cat => getCategoryLabel(cat));
     const doughnutData = Object.values(expenseByCategory);
-    const sortedCategories = Object.entries(expenseByCategory).sort((a, b) => b[1] - a[1]);
-    const totalExpenseAmount = sortedCategories.reduce((acc, curr) => acc + curr[1], 0);
-
-    const topCategories = [];
-    let otherSum = 0;
-    sortedCategories.forEach(([cat, amount], idx) => {
-        if (idx < 4) topCategories.push({ category: cat, amount });
-        else otherSum += amount;
-    });
-    if (otherSum > 0) topCategories.push({ category: 'lainnya', amount: otherSum });
 
     const colorPalette = [
         '#6366f1', '#3b82f6', '#f59e0b', '#8b5cf6',
@@ -753,7 +828,7 @@ const AdminDashboard = () => {
     ];
 
     const categoryChartData = {
-        labels: doughnutLabels.length > 0 ? doughnutLabels : ['Tidak Ada Pengeluaran'],
+        labels: doughnutLabels.length > 0 ? doughnutLabels : [t('public.noExpenseData')],
         datasets: [{
             data: doughnutData.length > 0 ? doughnutData : [1],
             backgroundColor: doughnutData.length > 0 ? [
@@ -761,11 +836,11 @@ const AdminDashboard = () => {
                 'rgba(245, 158, 11, 0.7)', 'rgba(139, 92, 246, 0.7)',
                 'rgba(236, 72, 153, 0.7)', 'rgba(239, 68, 68, 0.7)',
                 'rgba(6, 182, 212, 0.7)', 'rgba(107, 114, 128, 0.7)'
-            ] : ['rgba(48, 54, 61, 0.5)'],
+            ] : ['rgba(229, 231, 235, 0.85)'],
             borderColor: doughnutData.length > 0 ? [
                 '#6366f1', '#3b82f6', '#f59e0b', '#8b5cf6',
                 '#ec4899', '#ef4444', '#06b6d4', '#6b7280'
-            ] : ['#30363d'],
+            ] : ['#d1d5db'],
             borderWidth: 1,
         }]
     };
@@ -783,7 +858,7 @@ const AdminDashboard = () => {
                 borderWidth: 1,
                 callbacks: {
                     label: (context) => {
-                        if (doughnutData.length === 0) return 'Belum ada pengeluaran';
+                        if (doughnutData.length === 0) return t('public.noExpenseData');
                         const value = context.raw;
                         const total = doughnutData.reduce((a, b) => a + b, 0);
                         const percentage = ((value / total) * 100).toFixed(1);
@@ -798,7 +873,7 @@ const AdminDashboard = () => {
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
-            legend: { display: false },
+            legend: { display: effectiveChartMode !== 'basic' },
             tooltip: {
                 backgroundColor: 'white',
                 titleColor: '#111827',
@@ -818,7 +893,7 @@ const AdminDashboard = () => {
         },
         scales: {
             y: {
-                grid: { color: '#f3f4f6', borderDash: [5, 5] },
+                grid: { color: '#f3f4f6' },
                 ticks: {
                     color: '#6b7280',
                     callback: (val) => {
@@ -833,12 +908,12 @@ const AdminDashboard = () => {
                         return `${sign}Rp ${absVal >= 1000000 ? (absVal / 1000000).toFixed(1) + 'jt' : absVal >= 1000 ? (absVal / 1000).toFixed(0) + 'rb' : absVal}`;
                     }
                 },
-                border: { display: false }
+                border: { display: false, dash: [5, 5] }
             },
             x: {
                 grid: { display: false },
                 ticks: { color: '#6b7280' },
-                border: { display: false }
+                border: { display: false, dash: [5, 5] }
             }
         }
     };
@@ -861,7 +936,7 @@ const AdminDashboard = () => {
             />
 
             {/* Layout Container */}
-            <div className="pt-16 flex min-h-screen relative overflow-hidden">
+            <div className="pt-16 flex min-h-screen relative">
                 {/* Navigation Sidebar */}
                 <DashboardSidebar
                     activeTab={activeTab}
@@ -874,7 +949,7 @@ const AdminDashboard = () => {
                 />
 
                 {/* Main Content Area */}
-                <main className="flex-1 bg-gray-50/60 p-4 md:p-8">
+                <main className="flex-1 min-w-0 md:ml-64 bg-gray-50/60 p-4 md:p-8">
                     <div className="max-w-6xl mx-auto space-y-8">
                         {loading ? (
                             <div className="flex flex-col items-center justify-center min-h-[400px]">
@@ -890,28 +965,28 @@ const AdminDashboard = () => {
                                             <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
                                                 {t('admin.workspace')}
                                             </span>
-                                            <span className="text-[10px] text-gray-400 font-mono font-medium">
-                                                CURRENCY: {currency}
+                                            <span className="text-[10px] text-gray-500 font-mono font-medium">
+                                                {t('admin.currency')}: {currency}
                                             </span>
                                         </div>
                                         <h2 className="text-2xl font-black text-gray-900 tracking-tight">
                                             {{
-                                                dashboard: 'Dashboard Overview & Analytics',
-                                                transactions: 'Transaction Ledger & Records',
-                                                budgets: 'Monthly Budget Planning & Category Limits',
-                                                reports: 'Financial Statements & Reports',
-                                                subscriptions: 'Subscription Center & Access Control',
-                                                profile: 'Account & Security Settings'
+                                                dashboard: t('admin.dashboardTitle'),
+                                                transactions: t('admin.transactionsTitle'),
+                                                budgets: t('budgets.title'),
+                                                reports: t('admin.reportsTitle'),
+                                                subscriptions: t('admin.subscriptionsTitle'),
+                                                profile: t('admin.profileTitle')
                                             }[activeTab]}
                                         </h2>
                                         <p className="text-xs text-gray-500 mt-1">
                                             {{
-                                                dashboard: 'Pantau arus kas real-time, grafik tren likuiditas, dan rincian alokasi belanja.',
-                                                transactions: 'Pencatatan mutasi transaksi, filter tanggal, dan sinkronisasi laporan.',
-                                                budgets: 'Kendalikan pengeluaran bulanan Anda dengan menentukan batas anggaran per kategori.',
-                                                reports: 'Analisis mendalam dan cetak lembar kerja keuangan standar.',
-                                                subscriptions: 'Kelola status langganan pengguna, kuota, dan hak akses admin.',
-                                                profile: 'Perbarui informasi identitas profil dan keamanan kata sandi akun.'
+                                                dashboard: t('admin.dashboardDesc'),
+                                                transactions: t('admin.transactionsDesc'),
+                                                budgets: t('budgets.subtitle'),
+                                                reports: t('admin.reportsDesc'),
+                                                subscriptions: t('admin.subscriptionsDesc'),
+                                                profile: t('admin.profileDesc')
                                             }[activeTab]}
                                         </p>
                                     </div>
@@ -942,6 +1017,13 @@ const AdminDashboard = () => {
                                             >
                                                 <Download className="w-4 h-4" />
                                                 Download Excel
+                                            </button>
+                                            <button
+                                                onClick={handleExportCsv}
+                                                className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white text-sm font-bold rounded-lg hover:bg-emerald-700 transition shadow-lg shadow-emerald-600/20"
+                                            >
+                                                <FileSpreadsheet className="w-4 h-4" />
+                                                Download CSV
                                             </button>
                                         </div>
                                     )}
@@ -977,6 +1059,13 @@ const AdminDashboard = () => {
                                     )}
                                 </div>
 
+                                {/* Subscription Status & History Range Banners */}
+                                <PlanStatusBanners
+                                    userSub={userSub}
+                                    hiddenHistoryCount={hiddenHistoryCount}
+                                    historyDays={planEntitlements.limits.historyDays}
+                                />
+
                                 <AnimatePresence mode="wait">
                                     <motion.div
                                         key={activeTab}
@@ -1001,72 +1090,81 @@ const AdminDashboard = () => {
                                                     totalExpense={totalExpense}
                                                     balance={balance}
                                                     displayCurrency={displayCurrency}
+                                                    t={t}
                                                 />
 
-                                                {isFreeUser ? (
-                                                    <div className="bg-white p-8 rounded-2xl border border-gray-200 text-center">
-                                                        <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto mb-3">
-                                                            <Lock className="w-6 h-6" />
-                                                        </div>
-                                                        <h3 className="text-base font-bold text-gray-900 mb-1">{t('public.chartsLockedTitle')}</h3>
-                                                        <p className="text-xs text-gray-500 max-w-md mx-auto mb-4">{t('public.chartsLockedDesc')}</p>
-                                                        <a
-                                                            href="/pricing"
-                                                            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs transition shadow-xs"
-                                                        >
-                                                            <Sparkles className="w-4 h-4" />
-                                                            <span>{t('nav.upgradePremium')}</span>
-                                                        </a>
-                                                    </div>
-                                                ) : (
-                                                    <DashboardCharts
-                                                        chartOptions={chartOptions}
-                                                        chartData={chartData}
-                                                        categoryChartOptions={categoryChartOptions}
-                                                        categoryChartData={categoryChartData}
-                                                        topCategories={topCategories}
-                                                        totalExpenseAmount={totalExpenseAmount}
-                                                        colorPalette={colorPalette}
-                                                        currency={currency}
-                                                        displayCurrency={displayCurrency}
-                                                    />
-                                                )}
+                                                <DashboardCharts
+                                                    chartOptions={chartOptions}
+                                                    chartData={chartData}
+                                                    categoryChartOptions={categoryChartOptions}
+                                                    categoryChartData={categoryChartData}
+                                                    topCategories={topCategories}
+                                                    totalExpenseAmount={totalExpenseAmount}
+                                                    colorPalette={colorPalette}
+                                                    currency={currency}
+                                                    displayCurrency={displayCurrency}
+                                                    getCategoryLabel={getCategoryLabel}
+                                                    t={t}
+                                                    lang={lang}
+                                                    chartsLevel={planEntitlements.features.chartsLevel}
+                                                    comparePeriodsAllowed={planEntitlements.features.comparePeriods}
+                                                    chartMode={effectiveChartMode}
+                                                    onChangeChartMode={(mode) => {
+                                                        const check = checkChartAccess({ planCode: effectivePlanCode, mode });
+                                                        if (!check.allowed) {
+                                                            setLimitModal({
+                                                                title: 'Akses Grafik Lengkap',
+                                                                message: check.message,
+                                                            });
+                                                            return;
+                                                        }
+                                                        setChartMode(mode);
+                                                    }}
+                                                    onLockedChartClick={(mode) => {
+                                                        const check = checkChartAccess({ planCode: effectivePlanCode, mode });
+                                                        setLimitModal({
+                                                            title: 'Fitur Grafik Paket 1 Tahun',
+                                                            message: check.message,
+                                                        });
+                                                    }}
+                                                />
 
                                                 {/* Monthly Budget Widget */}
                                                 <motion.div
                                                     initial={{ opacity: 0, y: 15 }}
                                                     animate={{ opacity: 1, y: 0 }}
                                                     transition={{ delay: 0.15, duration: 0.4 }}
-                                                    className="bg-white border border-gray-100 rounded-3xl p-6 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
+                                                    className="bg-white border border-gray-100 rounded-3xl p-6 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
                                                 >
                                                     <div className="flex items-center gap-3.5">
                                                         <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                                                             <Target className="w-6 h-6" />
                                                         </div>
                                                         <div>
-                                                            <div className="flex items-center gap-2 mb-0.5">
-                                                                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                                                            <div className="flex flex-wrap items-center gap-2 mb-0.5">
+                                                                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">
                                                                     {t('budgets.title')}
                                                                 </span>
                                                                 <span className="text-[10px] font-bold px-2 py-0.5 bg-blue-50 text-blue-700 rounded-full">
-                                                                    {Object.keys(budgets).length} Kategori Terpantau
+                                                                    {Object.keys(budgets).length} {t('budgets.category')}
                                                                 </span>
                                                             </div>
                                                             <h4 className="text-base font-bold text-gray-900">
-                                                                Status Batas & Alokasi Anggaran Bulanan
+                                                                {lang === 'en' ? 'Monthly Budget Limits & Allocation' : 'Status Batas & Alokasi Anggaran Bulanan'}
                                                             </h4>
                                                             <p className="text-xs text-gray-500">
-                                                                Pantau dan kendalikan pengeluaran agar selalu berada di bawah target anggaran.
+                                                                {t('budgets.subtitle')}
                                                             </p>
                                                         </div>
                                                     </div>
 
                                                     <button
+                                                        type="button"
                                                         onClick={() => setActiveTab('budgets')}
-                                                        className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center gap-2 shrink-0"
+                                                        className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center gap-2 shrink-0"
                                                     >
                                                         <Target className="w-3.5 h-3.5" />
-                                                        <span>Kelola Anggaran</span>
+                                                        <span>{t('budgets.addBudget')}</span>
                                                     </button>
                                                 </motion.div>
 
@@ -1077,6 +1175,7 @@ const AdminDashboard = () => {
                                                         onOpenEditModal={handleOpenEditUserModal}
                                                         onDeleteUser={handleDeleteUser}
                                                         onNavigateToSubscriptions={() => setActiveTab('subscriptions')}
+                                                        lang={lang}
                                                     />
                                                 )}
                                             </div>
@@ -1141,17 +1240,37 @@ const AdminDashboard = () => {
                                                 displayCurrency={displayCurrency}
                                                 formatNumberInput={formatNumberInput}
                                                 showToast={showToast}
+                                                maxBudgets={planEntitlements.limits.budgetsMax}
+                                                onBudgetLimitReached={(err) => setLimitModal({
+                                                    title: 'Batas Anggaran Bulanan Tercapai',
+                                                    message: err?.message || 'Tingkatkan paket untuk menambah batas anggaran.',
+                                                })}
                                             />
                                         )}
 
                                         {/* TAB 4: FINANCIAL REPORTS */}
                                         {activeTab === 'reports' && (
-                                            <FinancialReportsView
-                                                transactions={filteredTransactions}
-                                                activePeriod={activePeriod}
-                                                currency={currency}
-                                                displayCurrency={displayCurrency}
-                                            />
+                                            <div className="space-y-4">
+                                                {planEntitlements.features.supportLevel !== 'none' && (
+                                                    <div className="rounded-2xl border border-blue-100 bg-blue-50/70 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-blue-900">
+                                                        <span>
+                                                            <strong>Layanan {planEntitlements.features.supportLevel === 'priority' ? 'Dukungan Prioritas' : 'Dukungan Email'}:</strong>{' '}
+                                                            Butuh bantuan laporan? Hubungi <a href={`mailto:${SUPPORT_EMAIL}`} className="underline font-bold">{SUPPORT_EMAIL}</a>
+                                                        </span>
+                                                        <span className="font-semibold text-[11px] px-2.5 py-0.5 rounded-full bg-white text-blue-700 border border-blue-200">
+                                                            Paket {planEntitlements.name}
+                                                        </span>
+                                                    </div>
+                                                )}
+                                                <FinancialReportsView
+                                                    transactions={filteredTransactions}
+                                                    activePeriod={activePeriod}
+                                                    currency={currency}
+                                                    displayCurrency={displayCurrency}
+                                                    lang={lang}
+                                                    t={t}
+                                                />
+                                            </div>
                                         )}
 
                                         {/* TAB 5: PROFILE & SECURITY */}
@@ -1161,6 +1280,8 @@ const AdminDashboard = () => {
                                                 setProfileData={setProfileData}
                                                 profileMessage={profileMessage}
                                                 onSubmit={handleUpdateProfile}
+                                                t={t}
+                                                lang={lang}
                                             />
                                         )}
 
@@ -1197,6 +1318,7 @@ const AdminDashboard = () => {
                 setEditUserForm={setEditUserForm}
                 onSave={handleSaveEditUser}
                 isSubmitting={isSubmitting}
+                lang={lang}
             />
 
             <LimitModal
@@ -1218,7 +1340,12 @@ const AdminDashboard = () => {
                                 : 'bg-white text-blue-700 border-blue-100 shadow-xl shadow-gray-200/50'
                         }`}
                     >
-                        <span className={`w-2 h-2 rounded-full ${toast.type === 'error' ? 'bg-rose-500' : 'bg-blue-500 animate-ping'}`} />
+                        <span className="relative flex h-2 w-2 shrink-0">
+                            {toast.type !== 'error' && (
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
+                            )}
+                            <span className={`relative inline-flex rounded-full h-2 w-2 ${toast.type === 'error' ? 'bg-rose-500' : 'bg-blue-500'}`} />
+                        </span>
                         {toast.message}
                     </motion.div>
                 )}

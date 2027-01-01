@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import { formatCurrency } from '../utils/format';
 import { 
     QrCode, Building2, Wallet, Copy, Check, Download, 
-    Maximize2, ExternalLink, ShieldCheck, Sparkles, MessageCircle, AlertCircle
+    Maximize2, ExternalLink, ShieldCheck, MessageCircle, X
 } from 'lucide-react';
 
 const BarcodePayment = ({ 
@@ -62,7 +62,7 @@ const BarcodePayment = ({
                 const cleanNmid = (NMID || 'ID1020240926881').trim();
                 const cleanName = (MERCHANT_NAME || 'MUHAMMAD ARBAIN').trim().slice(0, 25);
                 const cleanOrder = (orderId || 'ORD-KEUANGAN').trim().slice(0, 25);
-                const amtStr = String(Math.round(totalAmount || 29000));
+                const amtStr = String(Math.round(totalAmount ?? 29000));
 
                 // Tag 26: Merchant Account Information
                 const tag26Val = `0014ID.LINKAJA.WWW011893600914002024092602${String(cleanNmid.length).padStart(2, '0')}${cleanNmid}0303UME`;
@@ -102,10 +102,16 @@ const BarcodePayment = ({
         generateQR();
     }, [orderId, totalAmount]);
 
-    const handleCopy = (text, fieldName) => {
-        navigator.clipboard.writeText(text);
-        setCopiedField(fieldName);
-        setTimeout(() => setCopiedField(''), 2500);
+    const handleCopy = async (text, fieldName) => {
+        try {
+            if (navigator?.clipboard?.writeText) {
+                await navigator.clipboard.writeText(text);
+            }
+            setCopiedField(fieldName);
+            setTimeout(() => setCopiedField(''), 2500);
+        } catch (err) {
+            console.error('Copy failed:', err);
+        }
     };
 
     const handleDownloadBarcode = () => {
@@ -284,38 +290,38 @@ Mohon bantuan untuk verifikasi & approve akun saya ya. Terima kasih!`;
             {/* CHANNEL 2: E-WALLET (DANA / GOPAY / OVO / SHOPEEPAY) */}
             {activeMethod === 'E-Wallet' && (
                 <div className="bg-white border-2 border-emerald-100 rounded-3xl p-5 shadow-sm space-y-4">
-                    <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-                        <div className="flex items-center gap-2">
-                            <span className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-black text-xs">
+                    <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-3">
+                        <div className="flex items-center gap-2 min-w-0">
+                            <span className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-black text-xs shrink-0">
                                 📱
                             </span>
-                            <div>
+                            <div className="min-w-0">
                                 <h4 className="text-sm font-bold text-gray-900">Transfer E-Wallet</h4>
                                 <p className="text-[11px] text-gray-500">DANA, GoPay, OVO, ShopeePay</p>
                             </div>
                         </div>
-                        <span className="text-[10px] font-extrabold px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-full border border-emerald-200">
+                        <span className="text-[10px] font-extrabold px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-full border border-emerald-200 whitespace-nowrap shrink-0">
                             INSTAN
                         </span>
                     </div>
 
                     {/* E-Wallet Card */}
-                    <div className="bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-5 shadow-md space-y-4">
-                        <div className="flex justify-between items-center text-xs">
+                    <div className="bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-4 sm:p-5 shadow-md space-y-4">
+                        <div className="flex flex-wrap justify-between items-center gap-2 text-xs">
                             <span className="font-bold tracking-wider uppercase text-emerald-100">E-Wallet Indonesia</span>
                             <span className="bg-white/20 px-2 py-0.5 rounded text-[10px] font-extrabold">DANA / GOPAY / OVO</span>
                         </div>
 
                         <div>
                             <p className="text-[11px] text-emerald-100 mb-0.5">Nomor E-Wallet Tujuan:</p>
-                            <div className="flex items-center justify-between">
-                                <span className="font-mono text-2xl font-black tracking-wider text-white">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-mono text-lg sm:text-2xl font-black tracking-wider text-white break-all">
                                     {EWALLET_NUM}
                                 </span>
                                 <button
                                     type="button"
                                     onClick={() => handleCopy(EWALLET_NUM, 'ewallet')}
-                                    className="px-3 py-1.5 bg-white text-emerald-800 rounded-xl text-xs font-extrabold hover:bg-emerald-50 transition flex items-center gap-1 shadow-sm active:scale-95"
+                                    className="px-3 py-1.5 bg-white text-emerald-800 rounded-xl text-xs font-extrabold hover:bg-emerald-50 transition flex items-center gap-1 shadow-sm active:scale-95 shrink-0"
                                 >
                                     {copiedField === 'ewallet' ? (
                                         <>
@@ -357,38 +363,38 @@ Mohon bantuan untuk verifikasi & approve akun saya ya. Terima kasih!`;
             {/* CHANNEL 3: REKENING BANK BRI */}
             {activeMethod === 'Virtual Account' && (
                 <div className="bg-white border-2 border-purple-100 rounded-3xl p-5 shadow-sm space-y-4">
-                    <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-                        <div className="flex items-center gap-2">
-                            <span className="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-black text-xs">
+                    <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-3">
+                        <div className="flex items-center gap-2 min-w-0">
+                            <span className="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-black text-xs shrink-0">
                                 🏦
                             </span>
-                            <div>
+                            <div className="min-w-0">
                                 <h4 className="text-sm font-bold text-gray-900">Transfer Rekening Bank</h4>
                                 <p className="text-[11px] text-gray-500">Bank Rakyat Indonesia (BRI)</p>
                             </div>
                         </div>
-                        <span className="text-[10px] font-extrabold px-2.5 py-1 bg-purple-50 text-purple-700 rounded-full border border-purple-200">
+                        <span className="text-[10px] font-extrabold px-2.5 py-1 bg-purple-50 text-purple-700 rounded-full border border-purple-200 whitespace-nowrap shrink-0">
                             BANK BRI
                         </span>
                     </div>
 
                     {/* Bank Card Visual */}
-                    <div className="bg-gradient-to-br from-blue-900 via-indigo-900 to-purple-900 text-white rounded-2xl p-5 shadow-md space-y-4">
-                        <div className="flex justify-between items-center text-xs">
+                    <div className="bg-gradient-to-br from-blue-900 via-indigo-900 to-purple-900 text-white rounded-2xl p-4 sm:p-5 shadow-md space-y-4">
+                        <div className="flex flex-wrap justify-between items-center gap-2 text-xs">
                             <span className="font-bold tracking-wider text-blue-200">BANK BRI (Kode: 002)</span>
                             <span className="bg-blue-500/30 px-2 py-0.5 rounded text-[10px] font-bold">ATM / BRImo</span>
                         </div>
 
                         <div>
                             <p className="text-[11px] text-blue-200 mb-0.5">Nomor Rekening Tujuan:</p>
-                            <div className="flex items-center justify-between">
-                                <span className="font-mono text-2xl font-black tracking-wider text-white">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-mono text-lg sm:text-2xl font-black tracking-wider text-white break-all">
                                     {BRI_REK}
                                 </span>
                                 <button
                                     type="button"
                                     onClick={() => handleCopy(BRI_REK, 'bri')}
-                                    className="px-3 py-1.5 bg-white text-blue-900 rounded-xl text-xs font-extrabold hover:bg-blue-50 transition flex items-center gap-1 shadow-sm active:scale-95"
+                                    className="px-3 py-1.5 bg-white text-blue-900 rounded-xl text-xs font-extrabold hover:bg-blue-50 transition flex items-center gap-1 shadow-sm active:scale-95 shrink-0"
                                 >
                                     {copiedField === 'bri' ? (
                                         <>
@@ -433,7 +439,7 @@ Mohon bantuan untuk verifikasi & approve akun saya ya. Terima kasih!`;
                     href={generateWhatsAppUrl()}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 active:scale-98"
+                    className="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 active:scale-[0.98]"
                 >
                     <MessageCircle className="w-4 h-4 fill-white" />
                     <span>Kirim Bukti Pembayaran ke WhatsApp Admin</span>
@@ -447,15 +453,23 @@ Mohon bantuan untuk verifikasi & approve akun saya ya. Terima kasih!`;
             {/* FULLSCREEN BARCODE MODAL */}
             {showZoomModal && (
                 <div 
-                    className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in"
+                    className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
                     onClick={() => setShowZoomModal(false)}
                 >
                     <div 
                         className="bg-white rounded-3xl p-6 max-w-sm w-full text-center relative border shadow-2xl"
                         onClick={(e) => e.stopPropagation()}
                     >
+                        <button
+                            type="button"
+                            onClick={() => setShowZoomModal(false)}
+                            aria-label="Tutup"
+                            className="absolute -top-3 -right-3 w-8 h-8 rounded-full bg-white text-gray-700 hover:text-gray-900 shadow-lg border border-gray-200 flex items-center justify-center transition"
+                        >
+                            <X className="w-4 h-4" />
+                        </button>
                         <div className="bg-red-600 text-white py-1.5 px-3 rounded-lg mb-3 flex items-center justify-between text-xs font-extrabold">
-                            <span>QRIS STANDAR</span>
+                            <span>QRIS RESMI</span>
                             <span className="text-[10px] opacity-90">{MERCHANT_NAME}</span>
                         </div>
 

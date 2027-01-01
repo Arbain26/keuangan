@@ -1,4 +1,25 @@
 import { supabase } from '../lib/supabaseClient';
+import {
+    PLAN_CODES,
+    DEFAULT_PLANS,
+    PLANS_CONFIG,
+    getPlanConfig,
+} from '../config/plans.config';
+import {
+    resolveEffectiveSubscription,
+    checkTransactionLimit,
+    filterTransactionsByHistory,
+    checkCustomCategoryAccess,
+    checkBudgetAccess,
+    checkOcrAccess,
+    checkChartAccess,
+    checkExportAccess,
+    checkPdfExportAccess,
+    getMonthKey,
+    parseServerLimitError,
+} from './planPolicy';
+
+export { DEFAULT_PLANS, PLAN_CODES, getPlanConfig, parseServerLimitError };
 
 export const SUPER_ADMIN_EMAIL = 'arbain@gmail.com';
 
@@ -14,49 +35,10 @@ export const isSuperAdmin = (emailOrUser) => {
     return emailStr.toLowerCase().trim() === SUPER_ADMIN_EMAIL;
 };
 
-export const DEFAULT_PLANS = [
-    {
-        id: 'plan-free',
-        name: 'FREE',
-        code: 'FREE',
-        price: 0,
-        duration_days: null,
-        subscription_type: 'FREE',
-        is_active: true
-    },
-    {
-        id: 'plan-monthly',
-        name: 'Premium 1 Bulan',
-        code: 'PREMIUM_MONTHLY',
-        price: 29000,
-        duration_days: 30,
-        subscription_type: 'FIXED_DURATION',
-        is_active: true
-    },
-    {
-        id: 'plan-yearly',
-        name: 'Premium 1 Tahun',
-        code: 'PREMIUM_YEARLY',
-        price: 79000,
-        duration_days: 365,
-        subscription_type: 'FIXED_DURATION',
-        is_active: true
-    },
-    {
-        id: 'plan-lifetime',
-        name: 'Premium Unlimited',
-        code: 'PREMIUM_LIFETIME',
-        price: 119999,
-        duration_days: null,
-        subscription_type: 'LIFETIME',
-        is_active: true
-    }
-];
-
 export const DEFAULT_LIMITS = {
-    free_max_transactions_monthly: 30,
+    free_max_transactions_monthly: PLANS_CONFIG[PLAN_CODES.FREE].limits.transactionsPerMonth,
     free_max_exports_monthly: 0,
-    free_max_analytics_monthly: 0
+    free_max_analytics_monthly: 0,
 };
 
 // 1. Fetch Plan configurations from Database (or default fallback)
@@ -83,49 +65,48 @@ export const fetchUsageLimits = async () => {
     }
 };
 
-// 3. Get User Subscription Status & Expiration Check
+// 3. Get Authoritative User Subscription Status & Grace Period / Expiration Check
 export const getUserSubscriptionStatus = async (userId, userEmail = null) => {
     // Super Admin Arbain always has active lifetime access
     if (isSuperAdmin(userEmail)) {
-        return {
-            plan_code: 'PREMIUM_LIFETIME',
-            subscription_status: 'ACTIVE',
-            subscription_start: new Date(2024, 0, 1).toISOString(),
-            subscription_end: null,
-            source: 'ADMIN_GRANTED',
-            role: 'SUPER_ADMIN'
-        };
+        return resolveEffectiveSubscription(null, new Date(), { isAdmin: true });
     }
 
     if (!userId) {
-        return {
-            plan_code: 'FREE',
-            subscription_status: 'FREE',
-            subscription_start: null,
-            subscription_end: null
-        };
+        return resolveEffectiveSubscription(null);
     }
 
     try {
-        let subData = null;
-
         if (supabase) {
-            // Check auth user email if not supplied
             if (!userEmail) {
                 try {
                     const { data: { user } } = await supabase.auth.getUser();
                     if (user && user.id === userId && isSuperAdmin(user.email)) {
-                        return {
-                            plan_code: 'PREMIUM_LIFETIME',
-                            subscription_status: 'ACTIVE',
-                            subscription_start: new Date(2024, 0, 1).toISOString(),
-                            subscription_end: null,
-                            source: 'ADMIN_GRANTED',
-                            role: 'SUPER_ADMIN'
-                        };
+                        return resolveEffectiveSubscription(null, new Date(), { isAdmin: true });
                     }
                 } catch (e) { /* ignore */ }
             }
+
+            // Prefer authoritative server RPC (evaluates grace period & entitlements in PostgreSQL)
+            try {
+                const { data: rpcData, error: rpcErr } = await supabase
+                    .rpc('get_effective_subscription', { p_user_id: userId });
+                const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+                if (!rpcErr && row?.effective_plan_code) {
+                    return {
+                        user_id: userId,
+                        plan_code: row.effective_plan_code,
+                        stored_plan_code: row.stored_plan_code,
+                        subscription_status: row.subscription_status,
+                        in_grace_period: Boolean(row.in_grace_period),
+                        grace_days_remaining: Number(row.grace_days_remaining || 0),
+                        is_expired_reverted_to_free:
+                            row.subscription_status === 'EXPIRED' && row.effective_plan_code === PLAN_CODES.FREE,
+                        subscription_end: row.subscription_end || null,
+                        entitlements: getPlanConfig(row.effective_plan_code),
+                    };
+                }
+            } catch (e) { /* fallback to table query when RPC not yet migrated */ }
 
             const { data, error } = await supabase
                 .from('user_subscriptions')
@@ -134,126 +115,165 @@ export const getUserSubscriptionStatus = async (userId, userEmail = null) => {
                 .maybeSingle();
 
             if (!error && data) {
-                subData = data;
+                return resolveEffectiveSubscription(data);
             }
         }
 
-        // Tidak ada fallback localStorage agar status paket tidak bisa dimanipulasi dari frontend
-
-        if (!subData) {
-            return {
-                plan_code: 'FREE',
-                subscription_status: 'FREE',
-                subscription_start: null,
-                subscription_end: null
-            };
-        }
-
-        // Unlimited Lifetime Check
-        if (subData.plan_code === 'PREMIUM_LIFETIME') {
-            return {
-                ...subData,
-                subscription_status: 'ACTIVE',
-                subscription_end: null
-            };
-        }
-
-        // Expiration Check for Fixed Duration Plans
-        if (subData.subscription_end) {
-            const endDate = new Date(subData.subscription_end);
-            const now = new Date();
-            if (endDate < now) {
-                const expiredSub = {
-                    ...subData,
-                    subscription_status: 'EXPIRED',
-                    is_expired_reverted_to_free: true
-                };
-
-                if (supabase) {
-                    supabase
-                        .from('user_subscriptions')
-                        .update({ subscription_status: 'EXPIRED' })
-                        .eq('id', subData.id);
-                }
-                localStorage.setItem(`local_sub_${userId}`, JSON.stringify(expiredSub));
-
-                return expiredSub;
+        // LocalStorage fallback only when DB table is unavailable (never overrides DB)
+        try {
+            const localSub = localStorage.getItem(`local_sub_${userId}`);
+            if (localSub) {
+                return resolveEffectiveSubscription(JSON.parse(localSub));
             }
-        }
+        } catch (e) { /* ignore */ }
 
-        return subData;
+        return resolveEffectiveSubscription(null);
     } catch (err) {
         console.error('Error getting user subscription status:', err);
-        return {
-            plan_code: 'FREE',
-            subscription_status: 'FREE',
-            subscription_start: null,
-            subscription_end: null
-        };
+        return resolveEffectiveSubscription(null);
     }
 };
 
-// 4. Central Authorization Access Check (checkFeatureAccess)
-export const checkFeatureAccess = async (user, featureType = 'transaction', currentUsageCount = 0) => {
-    // Super Admin Arbain has NO restrictions ever
-    if (user && isSuperAdmin(user.email)) {
-        return { 
-            allowed: true, 
-            isPremium: true, 
-            planCode: 'PREMIUM_LIFETIME', 
-            reason: 'SUPER_ADMIN' 
-        };
+// 4. Central Authorization Access Check backed by plans.config.js & DB subscription
+export const checkFeatureAccess = async (user, featureType = 'transaction', contextOrUsage = 0) => {
+    const isAdmin = Boolean(user && isSuperAdmin(user.email));
+    const sub = isAdmin
+        ? resolveEffectiveSubscription(null, new Date(), { isAdmin: true })
+        : user?.id
+            ? await getUserSubscriptionStatus(user.id, user.email)
+            : resolveEffectiveSubscription(null);
+
+    const planCode = sub.plan_code || PLAN_CODES.FREE;
+    if (isAdmin) {
+        return { allowed: true, isPremium: true, planCode: PLAN_CODES.LIFETIME, reason: 'SUPER_ADMIN', sub };
     }
 
-    const limits = await fetchUsageLimits();
-    
-    if (!user) {
-        // Anon user limit check
-        const maxLimit = featureType === 'export' 
-            ? limits.free_max_exports_monthly 
-            : featureType === 'analytics' 
-            ? limits.free_max_analytics_monthly 
-            : limits.free_max_transactions_monthly;
+    const ctx = typeof contextOrUsage === 'object' && contextOrUsage !== null
+        ? contextOrUsage
+        : { usage: Number(contextOrUsage) || 0 };
 
-        const allowed = currentUsageCount < maxLimit;
-        return {
-            allowed,
-            isPremium: false,
-            limit: maxLimit,
-            usage: currentUsageCount,
-            reason: allowed ? 'FREE_WITHIN_LIMIT' : 'LIMIT_EXCEEDED'
-        };
+    let result = { allowed: true, code: null };
+    if (featureType === 'transaction') {
+        const transactions = Array.isArray(ctx.transactions)
+            ? ctx.transactions
+            : Array.from({ length: ctx.usage || 0 }, (_, i) => ({ id: i, date: new Date().toISOString().split('T')[0] }));
+        result = checkTransactionLimit({ planCode, transactions, targetDate: ctx.targetDate || new Date() });
+    } else if (featureType === 'custom_category') {
+        result = checkCustomCategoryAccess({
+            planCode,
+            category: ctx.category,
+            existingTransactions: ctx.transactions || [],
+        });
+    } else if (featureType === 'budget') {
+        result = checkBudgetAccess({
+            planCode,
+            currentBudgetCount: ctx.currentBudgetCount ?? ctx.usage ?? 0,
+            isEditingExisting: Boolean(ctx.isEditingExisting),
+        });
+    } else if (featureType === 'ocr') {
+        result = checkOcrAccess({
+            planCode,
+            usageLogs: ctx.usageLogs || [],
+            requestId: ctx.requestId || null,
+        });
+    } else if (featureType === 'chart') {
+        result = checkChartAccess({ planCode, mode: ctx.mode || 'basic' });
+    } else if (featureType === 'export') {
+        result = checkExportAccess({ planCode, format: ctx.format || 'xlsx' });
+    } else if (featureType === 'pdf') {
+        result = checkPdfExportAccess({ planCode, period: ctx.period || 'month' });
+    } else if (featureType === 'history') {
+        const hist = filterTransactionsByHistory({ planCode, transactions: ctx.transactions || [] });
+        result = { allowed: !hist.restricted, ...hist };
     }
 
-    const sub = await getUserSubscriptionStatus(user.id, user.email);
-
-    // Lifetime Premium Check
-    if (sub.plan_code === 'PREMIUM_LIFETIME' && sub.subscription_status !== 'CANCELLED') {
-        return { allowed: true, isPremium: true, planCode: 'PREMIUM_LIFETIME', reason: 'LIFETIME' };
-    }
-
-    // Active Fixed Duration Premium Check
-    if (
-        (sub.plan_code === 'PREMIUM_MONTHLY' || sub.plan_code === 'PREMIUM_YEARLY') &&
-        sub.subscription_status === 'ACTIVE'
-    ) {
-        return { allowed: true, isPremium: true, planCode: sub.plan_code, reason: 'ACTIVE' };
-    }
-
-    // FREE user limit check
-    const maxLimit = featureType === 'export' 
-        ? limits.free_max_exports_monthly 
-        : featureType === 'analytics' 
-        ? limits.free_max_analytics_monthly 
-        : limits.free_max_transactions_monthly;
-
-    const allowed = currentUsageCount < maxLimit;
     return {
-        allowed,
-        isPremium: false,
-        limit: maxLimit,
-        usage: currentUsageCount,
-        reason: allowed ? 'FREE_WITHIN_LIMIT' : 'LIMIT_EXCEEDED'
+        ...result,
+        planCode,
+        isPremium: planCode !== PLAN_CODES.FREE,
+        sub,
+    };
+};
+
+// 4b. Server-Side Quota Metering & Deduplication (OCR / Export / PDF / Chart Compare)
+export const fetchMonthlyUsageLogs = async (userId, featureType = 'ocr') => {
+    if (!userId || !supabase) return [];
+    const currentMonth = getMonthKey(new Date());
+    try {
+        const { data, error } = await supabase
+            .from('monthly_usage_logs')
+            .select('id, feature_type, period_month, request_id, created_at')
+            .eq('user_id', userId)
+            .eq('feature_type', featureType)
+            .eq('period_month', currentMonth);
+        if (error || !data) return [];
+        return data;
+    } catch {
+        return [];
+    }
+};
+
+export const consumeFeatureQuota = async (user, featureType, requestId = null, metadata = {}) => {
+    if (user && isSuperAdmin(user.email)) {
+        return { allowed: true, planCode: PLAN_CODES.LIFETIME, reason: 'SUPER_ADMIN' };
+    }
+
+    if (supabase && user?.id) {
+        try {
+            const { data, error } = await supabase.rpc('consume_feature_quota', {
+                p_feature_type: featureType,
+                p_request_id: requestId,
+                p_metadata: metadata,
+            });
+            if (!error && data) {
+                return data;
+            }
+        } catch (e) { /* fallback if RPC not yet deployed */ }
+    }
+
+    const sub = user?.id
+        ? await getUserSubscriptionStatus(user.id, user.email)
+        : resolveEffectiveSubscription(null);
+    const planCode = sub.plan_code || PLAN_CODES.FREE;
+
+    if (featureType === 'ocr') {
+        const logs = await fetchMonthlyUsageLogs(user?.id, 'ocr');
+        return checkOcrAccess({ planCode, usageLogs: logs, requestId });
+    }
+    if (featureType === 'export_xlsx' || featureType === 'export_csv') {
+        return checkExportAccess({ planCode, format: featureType === 'export_csv' ? 'csv' : 'xlsx' });
+    }
+    if (featureType === 'export_pdf_monthly' || featureType === 'export_pdf_yearly') {
+        return checkPdfExportAccess({
+            planCode,
+            period: featureType === 'export_pdf_yearly' ? 'year' : 'month',
+        });
+    }
+    if (featureType === 'chart_compare') {
+        return checkChartAccess({ planCode, mode: 'compare' });
+    }
+    return { allowed: true, planCode };
+};
+
+export const fetchHistorySummary = async (user, rawTransactions = []) => {
+    if (user && isSuperAdmin(user.email)) {
+        return { total: rawTransactions.length, hidden: 0, history_days: null, effective_plan_code: PLAN_CODES.LIFETIME };
+    }
+    if (supabase && user?.id) {
+        try {
+            const { data, error } = await supabase.rpc('get_history_summary');
+            if (!error && data) return data;
+        } catch (e) { /* fallback */ }
+    }
+    const sub = user?.id
+        ? await getUserSubscriptionStatus(user.id, user.email)
+        : resolveEffectiveSubscription(null);
+    const filtered = filterTransactionsByHistory({ planCode: sub.plan_code, transactions: rawTransactions });
+    return {
+        total: rawTransactions.length,
+        hidden: filtered.hiddenCount,
+        history_days: filtered.historyDays,
+        effective_plan_code: sub.plan_code,
     };
 };
 
@@ -733,10 +753,15 @@ export const adminDeleteUserSubscription = async (userId, userEmail) => {
 };
 
 // 11. Sync User Profile upon Registration or Login
-// Ensures every user is present in user_subscriptions with email so Admin Utama can control them
+// Uses server-side ensure_user_subscription RPC when available so regular users cannot self-upgrade
 export const recordUserLoginOrRegister = async (user) => {
     if (!user || !user.id || !supabase) return;
     try {
+        try {
+            const { error: rpcErr } = await supabase.rpc('ensure_user_subscription');
+            if (!rpcErr) return;
+        } catch (e) { /* fallback for unmigrated schemas */ }
+
         const email = typeof user?.email === 'string' ? user.email.toLowerCase().trim() : '';
         const isAdmin = isSuperAdmin(email);
 
@@ -763,20 +788,6 @@ export const recordUserLoginOrRegister = async (user) => {
             if (res.error && res.error.message?.includes('user_email')) {
                 const { user_email: _user_email, ...fallbackSub } = initialSub;
                 await supabase.from('user_subscriptions').insert([fallbackSub]);
-            }
-        } else {
-            // Update email if it was missing or changed
-            const existing = existingList[0];
-            if (email && existing.user_email !== email) {
-                await supabase
-                    .from('user_subscriptions')
-                    .update({ user_email: email })
-                    .eq('user_id', user.id);
-            }
-            // If duplicate records exist for this user, delete extra duplicates
-            if (existingList.length > 1) {
-                const dupIds = existingList.slice(1).map(x => x.id);
-                await supabase.from('user_subscriptions').delete().in('id', dupIds);
             }
         }
     } catch (e) {

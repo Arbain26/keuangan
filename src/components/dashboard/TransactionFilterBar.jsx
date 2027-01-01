@@ -20,18 +20,19 @@ export function TransactionFilterBar({
   ];
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 mb-6 bg-white p-2 rounded-2xl border border-gray-200/80 shadow-xs">
+    <div className="flex flex-wrap items-center justify-between gap-3 mb-6 bg-white p-2 rounded-2xl border border-gray-200/80 shadow-sm">
       <div className="flex flex-wrap gap-1.5">
         {periods.map((period) => {
           const isActive = activePeriod === period.id;
           return (
             <button
+              type="button"
               key={period.id}
               onClick={() => onSelectPeriod(period.id)}
               className={cn(
                 "px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all",
                 isActive
-                  ? "bg-blue-600 text-white shadow-xs"
+                  ? "bg-blue-600 text-white shadow-sm"
                   : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
               )}
             >

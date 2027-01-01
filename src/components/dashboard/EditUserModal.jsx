@@ -11,31 +11,40 @@ export function EditUserModal({
   editUserForm,
   setEditUserForm,
   onSave,
-  isSubmitting
+  isSubmitting,
+  lang = 'id'
 }) {
   if (!isOpen) return null;
+  const isEn = lang === 'en';
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-lg w-full p-6 md:p-8 shadow-2xl relative border border-gray-100 max-h-[95vh] overflow-y-auto">
+    <div
+      className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-3xl max-w-lg w-full p-6 md:p-8 shadow-2xl relative border border-gray-100 max-h-[95vh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
         <button
+          type="button"
           onClick={onClose}
-          className="absolute top-5 right-5 text-gray-400 hover:text-gray-600 transition"
-          aria-label="Tutup modal edit user"
+          className="absolute top-4 right-4 p-1.5 rounded-lg text-gray-500 hover:text-gray-800 hover:bg-gray-100 transition"
+          aria-label={isEn ? 'Close edit user modal' : 'Tutup modal edit user'}
         >
           <X className="w-5 h-5" />
         </button>
 
-        <div className="flex items-center gap-3 mb-2">
-          <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center shadow-xs">
+        <div className="flex items-center gap-3 mb-2 pr-8">
+          <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center shadow-sm shrink-0">
             <Edit2 className="w-5 h-5" />
           </div>
           <div>
             <h3 className="text-xl font-black text-gray-900">
-              Edit Data & Paket Pengguna
+              {isEn ? 'Edit User Data & Plan' : 'Edit Data & Paket Pengguna'}
             </h3>
             <p className="text-xs text-gray-500">
-              Atur email, paket langganan, status, dan masa berlaku pengguna
+              {isEn ? 'Set email, subscription plan, status, and validity date' : 'Atur email, paket langganan, status, dan masa berlaku pengguna'}
             </p>
           </div>
         </div>
@@ -64,7 +73,7 @@ export function EditUserModal({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">Pilihan Paket</label>
               <select

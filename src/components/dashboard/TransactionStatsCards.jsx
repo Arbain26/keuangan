@@ -11,7 +11,8 @@ export function TransactionStatsCards({
   totalIncome,
   totalExpense,
   balance,
-  displayCurrency
+  displayCurrency,
+  t
 }) {
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -34,69 +35,66 @@ export function TransactionStatsCards({
       className="grid grid-cols-1 md:grid-cols-3 gap-6"
     >
       {/* Total Revenue */}
-      <motion.div variants={cardVariants} className="bg-white border border-gray-200/90 rounded-2xl p-6 shadow-xs hover:shadow-md transition-all relative overflow-hidden group">
-        <div className="flex items-start justify-between">
-          <div>
-            <div className="flex items-center gap-1.5 mb-1">
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Revenue</p>
-              <span className="text-[10px] text-gray-400">• Pemasukan</span>
+      <motion.div variants={cardVariants} className="bg-white border border-gray-200/90 rounded-2xl p-5 sm:p-6 shadow-sm hover:shadow-md transition-all relative overflow-hidden group">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center flex-wrap gap-1.5 mb-1">
+              <p className="text-xs font-semibold text-gray-600 uppercase tracking-wider">{t ? t('public.totalIncome') : 'Total Pemasukan'}</p>
             </div>
-            <h3 className="text-2xl lg:text-3xl font-extrabold text-gray-900 tracking-tight">
+            <h3 className="text-xl sm:text-2xl xl:text-3xl font-extrabold text-gray-900 tracking-tight break-words">
               {displayCurrency(totalIncome)}
             </h3>
-            <p className="text-[11px] text-emerald-600 font-medium mt-2 flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              Total dana masuk periode ini
+            <p className="text-[11px] text-emerald-700 font-medium mt-2 flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+              <span>{t ? t('transactions.income') : 'Pemasukan'}</span>
             </p>
           </div>
-          <div className="p-3 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl group-hover:scale-110 transition-transform">
+          <div className="p-3 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl group-hover:scale-110 transition-transform shrink-0">
             <TrendingUp className="w-5 h-5 text-emerald-600" />
           </div>
         </div>
       </motion.div>
 
       {/* Total Expenses */}
-      <motion.div variants={cardVariants} className="bg-white border border-gray-200/90 rounded-2xl p-6 shadow-xs hover:shadow-md transition-all relative overflow-hidden group">
-        <div className="flex items-start justify-between">
-          <div>
-            <div className="flex items-center gap-1.5 mb-1">
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Expenses</p>
-              <span className="text-[10px] text-gray-400">• Pengeluaran</span>
+      <motion.div variants={cardVariants} className="bg-white border border-gray-200/90 rounded-2xl p-5 sm:p-6 shadow-sm hover:shadow-md transition-all relative overflow-hidden group">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center flex-wrap gap-1.5 mb-1">
+              <p className="text-xs font-semibold text-gray-600 uppercase tracking-wider">{t ? t('public.totalExpense') : 'Total Pengeluaran'}</p>
             </div>
-            <h3 className="text-2xl lg:text-3xl font-extrabold text-gray-900 tracking-tight">
+            <h3 className="text-xl sm:text-2xl xl:text-3xl font-extrabold text-gray-900 tracking-tight break-words">
               {displayCurrency(totalExpense)}
             </h3>
-            <p className="text-[11px] text-rose-600 font-medium mt-2 flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-              Total beban pengeluaran tercatat
+            <p className="text-[11px] text-rose-700 font-medium mt-2 flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+              <span>{t ? t('transactions.expense') : 'Pengeluaran'}</span>
             </p>
           </div>
-          <div className="p-3 bg-rose-50 text-rose-600 border border-rose-100 rounded-xl group-hover:scale-110 transition-transform">
+          <div className="p-3 bg-rose-50 text-rose-600 border border-rose-100 rounded-xl group-hover:scale-110 transition-transform shrink-0">
             <TrendingDown className="w-5 h-5 text-rose-600" />
           </div>
         </div>
       </motion.div>
 
       {/* Net Cashflow */}
-      <motion.div variants={cardVariants} className="bg-white border border-gray-200/90 rounded-2xl p-6 shadow-xs hover:shadow-md transition-all relative overflow-hidden group">
-        <div className="flex items-start justify-between">
-          <div>
-            <div className="flex items-center gap-1.5 mb-1">
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Net Cashflow</p>
-              <span className="text-[10px] text-gray-400">• Saldo Bersih</span>
+      <motion.div variants={cardVariants} className="bg-white border border-gray-200/90 rounded-2xl p-5 sm:p-6 shadow-sm hover:shadow-md transition-all relative overflow-hidden group">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center flex-wrap gap-1.5 mb-1">
+              <p className="text-xs font-semibold text-gray-600 uppercase tracking-wider">{t ? t('public.netCashflow') : 'Saldo Bersih'}</p>
             </div>
             <h3 className={cn(
-              "text-2xl lg:text-3xl font-extrabold tracking-tight",
+              "text-xl sm:text-2xl xl:text-3xl font-extrabold tracking-tight break-words",
               balance >= 0 ? "text-gray-900" : "text-rose-600"
             )}>
               {displayCurrency(balance)}
             </h3>
-            <p className="text-[11px] text-blue-600 font-medium mt-2 flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-              Cadangan kas likuid aktif
+            <p className="text-[11px] text-blue-700 font-medium mt-2 flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
+              <span>{t ? t('public.balance') : 'Saldo'}</span>
             </p>
           </div>
-          <div className="p-3 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl group-hover:scale-110 transition-transform">
+          <div className="p-3 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl group-hover:scale-110 transition-transform shrink-0">
             <Wallet className="w-5 h-5 text-blue-600" />
           </div>
         </div>

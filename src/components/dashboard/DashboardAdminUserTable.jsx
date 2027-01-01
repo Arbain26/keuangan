@@ -13,9 +13,11 @@ export function DashboardAdminUserTable({
   allSubscriptions = [],
   onOpenEditModal,
   onDeleteUser,
-  onNavigateToSubscriptions
+  onNavigateToSubscriptions,
+  lang = 'id'
 }) {
   const [searchTerm, setSearchTerm] = useState('');
+  const isEn = lang === 'en';
 
   const filtered = allSubscriptions
     .filter(sub => {
@@ -36,31 +38,31 @@ export function DashboardAdminUserTable({
     >
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="bg-amber-100 text-amber-800 text-[10px] font-black px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-xs">
+          <div className="flex flex-wrap items-center gap-2 mb-1">
+            <span className="bg-amber-100 text-amber-800 text-[10px] font-black px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm whitespace-nowrap">
               <Crown className="w-3 h-3 text-amber-600" />
-              KONTROL ADMIN UTAMA
+              {isEn ? 'SUPER ADMIN CONTROL' : 'KONTROL ADMIN UTAMA'}
             </span>
             <span className="text-xs font-bold text-gray-500">
-              Total {allSubscriptions.length} Pengguna Terdaftar
+              {isEn ? `Total ${allSubscriptions.length} Registered Users` : `Total ${allSubscriptions.length} Pengguna Terdaftar`}
             </span>
           </div>
           <h3 className="text-xl font-black text-gray-900">
-            Manajemen & Kontrol Pengguna Website
+            {isEn ? 'Website User Management & Control' : 'Manajemen & Kontrol Pengguna Website'}
           </h3>
           <p className="text-xs text-gray-500">
-            Atur paket, masa aktif, status, atau hapus pengguna secara langsung dari sini.
+            {isEn ? 'Manage plans, active periods, statuses, or delete users directly.' : 'Atur paket, masa aktif, status, atau hapus pengguna secara langsung dari sini.'}
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
           <div className="relative">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Cari user / email..."
+              placeholder={isEn ? 'Search user / email...' : 'Cari user / email...'}
               className="pl-9 pr-3 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 w-44 md:w-56"
             />
           </div>
@@ -95,8 +97,10 @@ export function DashboardAdminUserTable({
           <tbody className="divide-y divide-gray-100 font-medium">
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan="5" className="py-8 text-center text-gray-400">
-                  Belum ada data pengguna yang terdaftar di database.
+                <td colSpan="5" className="py-8 text-center text-gray-500">
+                  {allSubscriptions.length === 0
+                    ? (isEn ? 'No users registered in the database yet.' : 'Belum ada data pengguna yang terdaftar di database.')
+                    : (isEn ? 'No users match your search.' : 'Tidak ada pengguna yang cocok dengan pencarian.')}
                 </td>
               </tr>
             ) : (
@@ -145,9 +149,10 @@ export function DashboardAdminUserTable({
                     <td className="py-3 px-4 text-center">
                       <div className="flex items-center justify-center gap-1.5">
                         <button
+                          type="button"
                           onClick={() => onOpenEditModal(sub)}
-                          className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-[11px] font-bold transition flex items-center gap-1 shadow-xs"
-                          title="Edit Data & Paket User"
+                          className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-[11px] font-bold transition flex items-center gap-1 shadow-sm"
+                          title={isEn ? 'Edit User Data & Plan' : 'Edit Data & Paket User'}
                         >
                           <Edit2 className="w-3 h-3" />
                           Edit

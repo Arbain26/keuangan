@@ -8,7 +8,7 @@ import LanguageSwitcher from '../components/LanguageSwitcher';
 import { PLAN_CODE_MAP, ORDER_STATUS_MAP } from '../i18n/translations';
 
 const UserOrdersPage = () => {
-    const { t, formatCurrency, formatDate } = useLanguage();
+    const { t, lang, formatCurrency, formatDate } = useLanguage();
     usePageTitle('nav.myOrders');
 
     const navigate = useNavigate();
@@ -102,16 +102,16 @@ const UserOrdersPage = () => {
     return (
         <main className="min-h-screen bg-gray-50 text-gray-900 pb-20">
             {/* Header */}
-            <header className="bg-white border-b border-gray-200 sticky top-0 z-30 shadow-xs">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-                    <Link to="/admin" className="flex items-center text-gray-600 hover:text-gray-900 font-medium text-sm transition">
+            <header className="bg-white border-b border-gray-200 sticky top-0 z-30 shadow-sm">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+                    <Link to="/admin" className="flex items-center text-gray-600 hover:text-gray-900 font-medium text-sm transition whitespace-nowrap shrink-0">
                         <ArrowLeft className="w-4 h-4 mr-1.5" />
                         {t('nav.dashboard')}
                     </Link>
 
-                    <div className="flex items-center space-x-3">
+                    <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                         <LanguageSwitcher variant="header" />
-                        <Link to="/pricing" className="text-xs font-bold px-3.5 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition shadow-xs">
+                        <Link to="/pricing" className="text-xs font-bold px-3 sm:px-3.5 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition shadow-sm whitespace-nowrap">
                             + {t('nav.upgradePremium')}
                         </Link>
                     </div>
@@ -142,51 +142,53 @@ const UserOrdersPage = () => {
                 </div>
 
                 {loading ? (
-                    <div className="bg-white rounded-3xl p-12 border border-gray-200 text-center shadow-xs">
+                    <div className="bg-white rounded-3xl p-12 border border-gray-200 text-center shadow-sm">
                         <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
                         <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider">{t('loading')}</p>
                     </div>
                 ) : orders.length === 0 ? (
-                    <div className="bg-white rounded-3xl p-12 border border-gray-200 text-center shadow-xs">
+                    <div className="bg-white rounded-3xl p-8 sm:p-12 border border-gray-200 text-center shadow-sm">
                         <ShoppingBag className="w-16 h-16 mx-auto mb-4 text-gray-300" />
                         <h3 className="text-lg font-bold text-gray-900 mb-1">{t('none')}</h3>
-                        <p className="text-sm text-gray-500 mb-6">{t('public.noTransactions')}</p>
+                        <p className="text-sm text-gray-500 mb-6">
+                            {lang === 'en' ? 'You do not have any subscription orders yet.' : 'Anda belum memiliki riwayat pesanan langganan.'}
+                        </p>
                         <Link
                             to="/pricing"
-                            className="inline-flex items-center text-xs font-bold px-4 py-2.5 rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition shadow-xs"
+                            className="inline-flex items-center text-xs font-bold px-4 py-2.5 rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition shadow-sm"
                         >
                             {t('nav.upgradePremium')}
                         </Link>
                     </div>
                 ) : (
-                    <div className="bg-white rounded-3xl border border-gray-200 overflow-hidden shadow-xs">
+                    <div className="bg-white rounded-3xl border border-gray-200 overflow-hidden shadow-sm">
                         <div className="overflow-x-auto">
-                            <table className="w-full text-left text-sm text-gray-600">
+                            <table className="w-full text-left text-sm text-gray-600 min-w-[640px]">
                                 <thead className="bg-gray-50/75 border-b border-gray-200 text-xs uppercase font-bold text-gray-700">
                                     <tr>
-                                        <th className="px-6 py-4">Order ID</th>
-                                        <th className="px-6 py-4">{t('transactions.type')}</th>
-                                        <th className="px-6 py-4">{t('transactions.amount')}</th>
-                                        <th className="px-6 py-4">Status</th>
-                                        <th className="px-6 py-4">{t('transactions.date')}</th>
+                                        <th className="px-6 py-4 whitespace-nowrap">Order ID</th>
+                                        <th className="px-6 py-4 whitespace-nowrap">{lang === 'en' ? 'Plan' : 'Paket'}</th>
+                                        <th className="px-6 py-4 whitespace-nowrap">{t('transactions.amount')}</th>
+                                        <th className="px-6 py-4 whitespace-nowrap">Status</th>
+                                        <th className="px-6 py-4 whitespace-nowrap">{t('transactions.date')}</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100 font-medium">
                                     {orders.map((order) => (
                                         <tr key={order.id} className="hover:bg-gray-50/50 transition">
-                                            <td className="px-6 py-4 font-mono text-xs text-gray-900">
+                                            <td className="px-6 py-4 font-mono text-xs text-gray-900 whitespace-nowrap">
                                                 {order.order_id || order.id}
                                             </td>
-                                            <td className="px-6 py-4 text-gray-900 font-semibold">
+                                            <td className="px-6 py-4 text-gray-900 font-semibold whitespace-nowrap">
                                                 {getPlanLabel(order.plan_code)}
                                             </td>
-                                            <td className="px-6 py-4 font-bold text-gray-900">
-                                                {formatCurrency(order.amount)}
+                                            <td className="px-6 py-4 font-bold text-gray-900 whitespace-nowrap">
+                                                {formatCurrency(order.total_amount ?? order.price ?? 0)}
                                             </td>
-                                            <td className="px-6 py-4">
+                                            <td className="px-6 py-4 whitespace-nowrap">
                                                 {getStatusBadge(order.status)}
                                             </td>
-                                            <td className="px-6 py-4 text-xs text-gray-500">
+                                            <td className="px-6 py-4 text-xs text-gray-500 whitespace-nowrap">
                                                 {formatDate(order.created_at)}
                                             </td>
                                         </tr>

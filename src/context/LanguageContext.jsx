@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { translations } from '../i18n/translations';
 import { LanguageContext } from './languageContextInstance';
 
@@ -49,7 +49,7 @@ export const LanguageProvider = ({ children }) => {
       const keys = path.split('.');
       let result = obj;
       for (const k of keys) {
-        if (result === null || result === undefined) return undefined;
+        if (result === null || result === undefined || typeof result !== 'object') return undefined;
         result = result[k];
       }
       return result;
@@ -86,7 +86,7 @@ export const LanguageProvider = ({ children }) => {
   /** Format mata uang — selalu IDR, format mengikuti locale bahasa */
   const formatCurrency = useCallback((amount) => {
     if (amount === null || amount === undefined || isNaN(amount)) {
-      return lang === 'id' ? 'Rp0' : 'Rp0';
+      return lang === 'id' ? 'Rp0' : 'IDR 0';
     }
     try {
       return new Intl.NumberFormat(lang === 'id' ? 'id-ID' : 'en-US', {
@@ -126,7 +126,20 @@ export const LanguageProvider = ({ children }) => {
       }
     }
 
-    return dateString || '-';
+    const parsed = new Date(dateString);
+    if (!isNaN(parsed.getTime())) {
+      try {
+        return parsed.toLocaleDateString(lang === 'id' ? 'id-ID' : 'en-US', options || {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        });
+      } catch {
+        return String(dateString);
+      }
+    }
+
+    return String(dateString || '-');
   }, [lang]);
 
   /** Format angka ringkas — 1.500.000 → "1,5 jt" (id) atau "1.5M" (en) */
@@ -143,14 +156,14 @@ export const LanguageProvider = ({ children }) => {
     }
   }, [lang]);
 
-  const value = {
+  const value = useMemo(() => ({
     lang,
     setLang,
     t,
     formatCurrency,
     formatDate,
     formatCompact,
-  };
+  }), [lang, setLang, t, formatCurrency, formatDate, formatCompact]);
 
   return (
     <LanguageContext.Provider value={value}>

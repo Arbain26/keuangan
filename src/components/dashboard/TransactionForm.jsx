@@ -36,15 +36,15 @@ export function TransactionForm({
       <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm shadow-gray-100">
         <div className="flex items-center justify-between gap-2 mb-4">
           <h3 className="text-lg font-bold text-gray-900">
-            {editingId ? 'Edit Transaksi' : 'Transaksi Baru'}
+            {editingId ? (t('transactions.editTransaction') || 'Edit Transaksi') : (t('transactions.addNew') || 'Transaksi Baru')}
           </h3>
           {editingId && (
             <button
               type="button"
               onClick={onCancelEdit}
-              className="text-xs text-rose-500 hover:text-rose-600 hover:underline font-semibold"
+              className="text-xs text-rose-600 hover:text-rose-700 hover:underline font-semibold"
             >
-              Batal Edit
+              {t('transactions.cancelEdit') || 'Batal Edit'}
             </button>
           )}
         </div>
@@ -110,7 +110,7 @@ export function TransactionForm({
               {t('transactions.date') || 'Tanggal'}
             </label>
             <div className="relative">
-              <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+              <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 pointer-events-none" />
               <input
                 id="trans-date"
                 type="date"
@@ -160,10 +160,10 @@ export function TransactionForm({
             <select
               id="trans-category-select"
               aria-label="Pilih Kategori Transaksi"
-              value={isCustomCategory ? 'Lainnya' : (CATEGORIES.some(c => c.id === formData.category) ? formData.category : (formData.category ? 'Lainnya' : ''))}
+              value={isCustomCategory ? 'lainnya' : (CATEGORIES.some(c => c.id === formData.category) ? formData.category : (formData.category ? 'lainnya' : ''))}
               onChange={(e) => {
                 const val = e.target.value;
-                if (val === 'Lainnya') {
+                if (val === 'lainnya') {
                   setIsCustomCategory(true);
                   setFormData({ ...formData, category: '' });
                 } else {
