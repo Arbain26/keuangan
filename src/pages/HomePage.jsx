@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { PublicNavbar } from '../components/layout/PublicNavbar';
 import { FeedbackSection } from '../components/home/FeedbackSection';
-import { fetchTransactions } from '../lib/api';
+import { fetchTransactions, fetchPlatformStats } from '../lib/api';
 import { calculateStats } from '../utils/calculations';
 import { normalizeCategory, capitalizeText } from '../utils/format';
 import { supabase } from '../lib/supabaseClient';
@@ -24,7 +24,7 @@ const AnimatedCounter = ({ end, suffix = '', prefix = '', duration = 2000, lang 
   const hasDecimal = end % 1 !== 0;
 
   useEffect(() => {
-    if (!isInView) return;
+    if (!isInView || !end || end <= 0) return;
     let start = 0;
     const step = end / (duration / 16);
     const timer = setInterval(() => {
@@ -39,9 +39,11 @@ const AnimatedCounter = ({ end, suffix = '', prefix = '', duration = 2000, lang 
     return () => clearInterval(timer);
   }, [isInView, end, duration, hasDecimal]);
 
+  const displayVal = !end || end <= 0 ? 0 : count;
+
   return (
     <span ref={ref}>
-      {prefix}{count.toLocaleString(lang === 'en' ? 'en-US' : 'id-ID')}{suffix}
+      {prefix}{displayVal.toLocaleString(lang === 'en' ? 'en-US' : 'id-ID')}{suffix}
     </span>
   );
 };
@@ -72,6 +74,13 @@ const HomePage = () => {
   usePageTitle('appName');
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [platformStats, setPlatformStats] = useState({
+    totalUsers: 0,
+    totalTransactions: 0,
+    totalFeedback: 0,
+    avgRating: 0,
+    satisfactionPct: 0,
+  });
   const [liveData, setLiveData] = useState({
     balance: 0,
     monthlyIncome: 0,
@@ -95,7 +104,12 @@ const HomePage = () => {
         }
         if (isMounted) setIsAuthenticated(loggedIn);
 
-        const trans = await fetchTransactions();
+        const statsPromise = fetchPlatformStats();
+        const transPromise = fetchTransactions();
+        const [pStats, trans] = await Promise.all([statsPromise, transPromise]);
+        if (isMounted && pStats) {
+          setPlatformStats(pStats);
+        }
         if (!isMounted) return;
 
         if (trans && trans.length > 0) {
@@ -418,10 +432,10 @@ const HomePage = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-12">
             {[
-              { value: 1200, suffix: '+', label: t('home.statUsers'), icon: Users },
-              { value: 50000, suffix: '+', label: t('home.statTransactions'), icon: Receipt },
-              { value: 99, suffix: '%', label: t('home.statSatisfaction'), icon: Zap },
-              { value: 4.9, suffix: '/5', label: t('home.statRating'), icon: Star },
+              { value: platformStats.totalUsers, suffix: '', label: 'Pengguna Terdaftar', icon: Users },
+              { value: platformStats.totalTransactions, suffix: '', label: 'Total Transaksi Tercatat', icon: Receipt },
+              { value: platformStats.satisfactionPct, suffix: '%', label: 'Tingkat Kepuasan', icon: Zap },
+              { value: platformStats.avgRating, suffix: '/5', label: `Rating (${platformStats.totalFeedback} ulasan)`, icon: Star },
             ].map((stat, i) => (
               <div key={i} className="text-center group">
                 <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 mb-3 group-hover:bg-blue-100/70 transition">

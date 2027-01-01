@@ -1,5 +1,34 @@
 import { supabase } from './supabaseClient';
 
+export const fetchPlatformStats = async () => {
+    const emptyStats = {
+        totalUsers: 0,
+        totalTransactions: 0,
+        totalFeedback: 0,
+        avgRating: 0,
+        satisfactionPct: 0,
+    };
+
+    try {
+        if (supabase) {
+            const { data, error } = await supabase.rpc('get_public_platform_stats');
+            if (!error && data) {
+                return {
+                    totalUsers: Number(data.total_users) || 0,
+                    totalTransactions: Number(data.total_transactions) || 0,
+                    totalFeedback: Number(data.total_feedback) || 0,
+                    avgRating: Number(data.avg_rating) || 0,
+                    satisfactionPct: Number(data.satisfaction_pct) || 0,
+                };
+            }
+        }
+    } catch {
+        // Fallback below
+    }
+
+    return emptyStats;
+};
+
 export const fetchPublicTransactions = async () => {
     try {
         if (!supabase) return [];

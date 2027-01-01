@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { BarChart3, ArrowRight, Menu, X } from 'lucide-react';
+import { ArrowRight, Menu, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 /**
@@ -93,14 +93,11 @@ export function PublicNavbar({ user = null }) {
             <Link
               to="/dashboard-publik"
               className={cn(
-                'text-sm font-semibold transition-colors flex items-center gap-1.5 px-3 py-1.5 rounded-xl border shadow-sm whitespace-nowrap',
-                isPublicDashboard
-                  ? 'bg-blue-600 text-white border-blue-600'
-                  : 'text-blue-600 hover:text-blue-700 bg-blue-50/80 hover:bg-blue-100/80 border-blue-200/80'
+                'text-sm font-medium transition-colors whitespace-nowrap',
+                isPublicDashboard ? 'text-blue-600 font-semibold' : 'text-gray-600 hover:text-blue-600'
               )}
             >
-              <BarChart3 className={cn('w-4 h-4', isPublicDashboard ? 'text-white' : 'text-blue-600')} />
-              <span>Dashboard Publik</span>
+              Dashboard Publik
             </Link>
           </div>
 
@@ -180,10 +177,12 @@ export function PublicNavbar({ user = null }) {
             <Link
               to="/dashboard-publik"
               onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-2 w-full text-left px-4 py-2.5 text-blue-600 bg-blue-50 rounded-lg font-semibold transition text-sm"
+              className={cn(
+                'block w-full text-left px-4 py-2.5 hover:bg-gray-50 rounded-lg transition font-medium text-sm',
+                isPublicDashboard ? 'text-blue-600 font-semibold' : 'text-gray-700'
+              )}
             >
-              <BarChart3 className="w-4 h-4 text-blue-600" />
-              <span>Dashboard Publik</span>
+              Dashboard Publik
             </Link>
 
             <div className="pt-3 mt-2 border-t border-gray-100 flex flex-col gap-2">

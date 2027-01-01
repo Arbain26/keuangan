@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 
 /**
  * User profile configuration view.
@@ -12,6 +13,7 @@ export function ProfileSettingsView({
   t,
   lang = 'id'
 }) {
+  const [showPassword, setShowPassword] = useState(false);
   const isEn = lang === 'en';
   const isError = typeof profileMessage === 'string' && (
     profileMessage.toLowerCase().includes('gagal') ||
@@ -68,14 +70,24 @@ export function ProfileSettingsView({
           <label htmlFor="profile-newpassword" className="block text-sm font-medium text-gray-700 mb-2">
             {t ? t('profile.newPassword') : 'Password Baru'}
           </label>
-          <input 
-            id="profile-newpassword" 
-            type="password" 
-            value={profileData.newPassword} 
-            onChange={(e) => setProfileData({ ...profileData, newPassword: e.target.value })} 
-            placeholder={isEn ? 'Leave blank to keep current password' : 'Biarkan kosong jika tidak ingin mengganti'} 
-            className="w-full bg-white border border-gray-200 text-gray-900 rounded-lg p-3 text-sm focus:border-blue-500 outline-none transition" 
-          />
+          <div className="relative">
+            <input 
+              id="profile-newpassword" 
+              type={showPassword ? 'text' : 'password'} 
+              value={profileData.newPassword} 
+              onChange={(e) => setProfileData({ ...profileData, newPassword: e.target.value })} 
+              placeholder={isEn ? 'Leave blank to keep current password' : 'Biarkan kosong jika tidak ingin mengganti'} 
+              className="w-full bg-white border border-gray-200 text-gray-900 rounded-lg p-3 pr-11 text-sm focus:border-blue-500 outline-none transition" 
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Sembunyikan sandi' : 'Lihat sandi'}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-800 p-1 rounded-md transition"
+            >
+              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
         </div>
         <div className="pt-4">
           <button 
