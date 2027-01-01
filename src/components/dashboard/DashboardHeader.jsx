@@ -37,7 +37,7 @@ export function DashboardHeader({
         </button>
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <div className="relative shrink-0">
-            <img src="/logo.jpg" alt={t('appName')} className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover ring-1 ring-gray-200 shadow-sm" />
+            <img src="/pwa-192x192.png" alt={t('appName')} className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover ring-1 ring-gray-200 shadow-sm" />
             <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-500 border-2 border-white rounded-full"></span>
           </div>
           <div className="min-w-0">

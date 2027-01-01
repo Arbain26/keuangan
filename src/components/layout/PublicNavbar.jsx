@@ -44,7 +44,7 @@ export function PublicNavbar({ user = null }) {
           {/* Brand Logo */}
           <Link to="/" className="flex items-center gap-2.5 group shrink-0">
             <img
-              src="/logo.jpg"
+              src="/pwa-192x192.png"
               alt="Logo Keuangan"
               width="36"
               height="36"

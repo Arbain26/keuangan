@@ -26,7 +26,7 @@ begin
       coalesce(round(avg(rating)::numeric, 1), 0),
       case
         when count(*) = 0 then 0
-        else round((count(*) filter (where rating >= 4)::numeric / count(*)::numeric) * 100)::integer
+        else round((avg(rating)::numeric / 5.0) * 100)::integer
       end
     into v_total_feedback, v_avg_rating, v_satisfaction_pct
     from public.user_feedback;

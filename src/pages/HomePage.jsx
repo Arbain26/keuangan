@@ -791,7 +791,7 @@ const HomePage = () => {
             {/* Brand */}
             <div className="md:col-span-1">
               <div className="flex items-center gap-2.5 mb-4">
-                <img src="/logo.jpg" alt="Logo Keuangan" className="w-8 h-8 rounded-lg object-cover ring-1 ring-gray-200" />
+                <img src="/pwa-192x192.png" alt="Logo Keuangan" className="w-8 h-8 rounded-lg object-cover ring-1 ring-gray-200" />
                 <span className="text-lg font-bold text-gray-900">{t('appName')}</span>
               </div>
               <p className="text-gray-600 text-sm leading-relaxed">

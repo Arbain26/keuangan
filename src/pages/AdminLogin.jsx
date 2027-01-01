@@ -67,7 +67,7 @@ const AdminLogin = () => {
             <div className="w-full max-w-md relative z-10">
                 <div className="bg-white border border-gray-100 rounded-3xl p-6 sm:p-8 md:p-10 shadow-xl shadow-gray-200/50">
                     <div className="text-center mb-8">
-                        <img src="/logo.jpg" alt="Logo Keuangan" width="64" height="64" decoding="async" className="w-16 h-16 rounded-2xl mx-auto mb-6 shadow-lg shadow-blue-500/20 object-cover" />
+                        <img src="/pwa-192x192.png" alt="Logo Keuangan" width="64" height="64" decoding="async" className="w-16 h-16 rounded-2xl mx-auto mb-6 shadow-lg shadow-blue-500/20 object-cover" />
                         <h2 className="text-3xl font-bold text-gray-900 mb-2 tracking-tight">{t('home.ctaLogin')}</h2>
                         <p className="text-gray-700 text-sm">{t('auth.loginSubtitle')}</p>
                     </div>
