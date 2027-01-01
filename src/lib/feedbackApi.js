@@ -88,3 +88,24 @@ export async function submitUserFeedback({ name, role = '', rating, message }) {
   writeLocalFeedback([fallbackItem, ...existing]);
   return fallbackItem;
 }
+
+export async function deleteUserFeedback(id) {
+  if (!id) {
+    throw new Error('ID masukan tidak valid.');
+  }
+
+  if (supabase && !String(id).startsWith('local-')) {
+    const { error } = await supabase
+      .from('user_feedback')
+      .delete()
+      .eq('id', id);
+
+    if (error) {
+      throw new Error(error.message || 'Gagal menghapus masukan.');
+    }
+  }
+
+  const remaining = readLocalFeedback().filter((item) => item.id !== id);
+  writeLocalFeedback(remaining);
+  return true;
+}

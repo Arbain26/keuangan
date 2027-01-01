@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Star, Send, MessageSquarePlus, CheckCircle2, AlertCircle } from 'lucide-react';
-import { fetchUserFeedback, submitUserFeedback } from '../../lib/feedbackApi';
+import { Star, Send, MessageSquarePlus, CheckCircle2, AlertCircle, Trash2 } from 'lucide-react';
+import { fetchUserFeedback, submitUserFeedback, deleteUserFeedback } from '../../lib/feedbackApi';
+import { supabase } from '../../lib/supabaseClient';
+import { isSuperAdmin } from '../../utils/subscriptionEngine';
 
 /**
  * Interactive visitor feedback & star rating section for HomePage.
@@ -14,15 +16,21 @@ export function FeedbackSection() {
   const [hoverRating, setHoverRating] = useState(0);
   const [message, setMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [statusNotice, setStatusNotice] = useState(null);
 
   useEffect(() => {
     let active = true;
     const load = async () => {
       setIsLoading(true);
-      const items = await fetchUserFeedback(9);
+      const [items, authRes] = await Promise.all([
+        fetchUserFeedback(9),
+        supabase ? supabase.auth.getUser().catch(() => ({ data: { user: null } })) : Promise.resolve({ data: { user: null } }),
+      ]);
       if (active) {
         setFeedbackList(items);
+        setIsAdmin(isSuperAdmin(authRes?.data?.user?.email));
         setIsLoading(false);
       }
     };
@@ -60,6 +68,24 @@ export function FeedbackSection() {
       });
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!isAdmin) return;
+    if (!window.confirm('Hapus masukan dan saran ini?')) return;
+    setDeletingId(id);
+    setStatusNotice(null);
+    try {
+      await deleteUserFeedback(id);
+      setFeedbackList((prev) => prev.filter((item) => item.id !== id));
+    } catch (err) {
+      setStatusNotice({
+        type: 'error',
+        text: err?.message || 'Gagal menghapus masukan.',
+      });
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -269,14 +295,28 @@ export function FeedbackSection() {
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-3 pt-3 border-t border-gray-100">
-                      <div className="w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-xs shrink-0">
-                        {String(item.name || 'P').charAt(0).toUpperCase()}
+                    <div className="flex items-center justify-between gap-2 pt-3 border-t border-gray-100">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-xs shrink-0">
+                          {String(item.name || 'P').charAt(0).toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-gray-900 font-semibold text-xs truncate">{item.name}</p>
+                          <p className="text-gray-500 text-[11px] truncate">{item.role || 'Pengguna'}</p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-gray-900 font-semibold text-xs truncate">{item.name}</p>
-                        <p className="text-gray-500 text-[11px] truncate">{item.role || 'Pengguna'}</p>
-                      </div>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(item.id)}
+                          disabled={deletingId === item.id}
+                          title="Hapus masukan ini"
+                          aria-label={`Hapus masukan dari ${item.name}`}
+                          className="p-2 rounded-lg text-rose-500 hover:bg-rose-50 hover:text-rose-700 transition disabled:opacity-50 shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
