@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, useInView, AnimatePresence } from 'framer-motion';
+import { motion, useInView } from 'framer-motion';
 import {
   ArrowRight, BarChart3, Shield, Zap, TrendingUp, PieChart,
-  Wallet, CheckCircle, Star, ChevronDown, ChevronRight,
-  Sparkles, Receipt, Users, Globe, Lock, Smartphone,
-  Menu, X
+  Wallet, CheckCircle, Star, ChevronRight,
+  Sparkles, Receipt, Users, Globe, Lock, Smartphone
 } from 'lucide-react';
+import { PublicNavbar } from '../components/layout/PublicNavbar';
+import { FeedbackSection } from '../components/home/FeedbackSection';
 import { fetchTransactions } from '../lib/api';
 import { calculateStats } from '../utils/calculations';
 import { normalizeCategory, capitalizeText } from '../utils/format';
@@ -63,31 +64,6 @@ const Section = ({ children, className = '', id }) => {
   );
 };
 
-// ─── FAQ Accordion Item ──────────────────────────────────
-const FAQItem = ({ q, a, isOpen, onClick }) => (
-  <div className="border border-gray-200 rounded-2xl overflow-hidden bg-white shadow-sm hover:border-gray-300 transition-colors">
-    <button
-      onClick={onClick}
-      className="w-full flex items-center justify-between p-6 text-left cursor-pointer focus:outline-none"
-    >
-      <span className="text-gray-900 font-semibold text-base pr-4">{q}</span>
-      <ChevronDown className={`w-5 h-5 text-gray-500 shrink-0 transition-transform duration-300 ${isOpen ? 'rotate-180 text-blue-600' : ''}`} />
-    </button>
-    <AnimatePresence>
-      {isOpen && (
-        <motion.div
-          initial={{ height: 0, opacity: 0 }}
-          animate={{ height: 'auto', opacity: 1 }}
-          exit={{ height: 0, opacity: 0 }}
-          transition={{ duration: 0.25 }}
-        >
-          <p className="px-6 pb-6 text-gray-600 leading-relaxed text-sm border-t border-gray-100 pt-3">{a}</p>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  </div>
-);
-
 // ═══════════════════════════════════════════════════════════
 // ███  HOMEPAGE COMPONENT
 // ═══════════════════════════════════════════════════════════
@@ -95,9 +71,6 @@ const HomePage = () => {
   const { t, lang, formatCurrency, formatDate } = useLanguage();
   usePageTitle('appName');
 
-  const [openFAQ, setOpenFAQ] = useState(null);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [liveData, setLiveData] = useState({
     balance: 0,
@@ -173,20 +146,6 @@ const HomePage = () => {
   );
   const targetDashboardPath = isAuthenticated ? '/admin' : '/dashboard-publik';
 
-  useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 20);
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  const faqs = [
-    { q: t('home.faq1Q'), a: t('home.faq1A') },
-    { q: t('home.faq2Q'), a: t('home.faq2A') },
-    { q: t('home.faq3Q'), a: t('home.faq3A') },
-    { q: t('home.faq4Q'), a: t('home.faq4A') },
-    { q: t('home.faq5Q'), a: t('home.faq5A') },
-  ];
-
   const features = [
     { icon: BarChart3, title: t('home.feat1Title'), desc: t('home.feat1Desc'), color: 'from-blue-500 to-indigo-600' },
     { icon: Receipt, title: t('home.feat2Title'), desc: t('home.feat2Desc'), color: 'from-violet-500 to-purple-600', premium: true },
@@ -196,108 +155,10 @@ const HomePage = () => {
     { icon: TrendingUp, title: t('home.feat6Title'), desc: t('home.feat6Desc'), color: 'from-blue-600 to-cyan-600' },
   ];
 
-  const testimonials = [
-    { name: t('home.testimonial1Name'), role: t('home.testimonial1Role'), text: t('home.testimonial1Text'), rating: 5 },
-    { name: t('home.testimonial2Name'), role: t('home.testimonial2Role'), text: t('home.testimonial2Text'), rating: 5 },
-    { name: t('home.testimonial3Name'), role: t('home.testimonial3Role'), text: t('home.testimonial3Text'), rating: 5 },
-  ];
-
-  const scrollTo = (id) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-    setMobileMenuOpen(false);
-  };
-
   return (
     <div className="min-h-screen bg-white text-gray-900 font-sans selection:bg-blue-100 selection:text-blue-900">
       {/* ─── NAVBAR ──────────────────────────────────────── */}
-      <nav className={`fixed top-0 left-0 w-full z-50 transition-all duration-300 ${scrolled ? 'bg-white/95 backdrop-blur-md border-b border-gray-200/80 shadow-sm' : 'bg-white/80 backdrop-blur-sm border-b border-gray-100'}`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16 lg:h-20 items-center gap-4">
-            {/* Logo */}
-            <Link to="/" className="flex items-center gap-3 group shrink-0">
-              <img
-                src="/logo.jpg"
-                alt="Logo Keuangan"
-                width="40"
-                height="40"
-                className="w-10 h-10 rounded-xl object-cover ring-1 ring-gray-200 shadow-sm group-hover:scale-105 transition-transform"
-              />
-              <span className="text-xl font-bold tracking-tight text-gray-900">
-                {t('appName')}
-              </span>
-            </Link>
-
-            {/* Desktop Nav */}
-            <div className="hidden lg:flex items-center gap-5 xl:gap-6">
-              <button onClick={() => scrollTo('features')} className="text-gray-600 hover:text-blue-600 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap">{t('home.navFeatures')}</button>
-              <button onClick={() => scrollTo('how-it-works')} className="text-gray-600 hover:text-blue-600 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap">{t('home.navHowItWorks')}</button>
-              <button onClick={() => scrollTo('pricing')} className="text-gray-600 hover:text-blue-600 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap">{t('home.navPricing')}</button>
-              <button onClick={() => scrollTo('testimonials')} className="text-gray-600 hover:text-blue-600 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap">{t('home.navTestimonials')}</button>
-              <button onClick={() => scrollTo('faq')} className="text-gray-600 hover:text-blue-600 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap">{t('home.navFaq')}</button>
-              <Link to="/dashboard-publik" className="text-blue-600 hover:text-blue-700 text-sm font-semibold transition-colors flex items-center gap-1.5 bg-blue-50/80 hover:bg-blue-100/80 px-3 py-1.5 rounded-xl border border-blue-200/80 shadow-sm whitespace-nowrap">
-                <BarChart3 className="w-4 h-4 text-blue-600" />
-                <span>{t('home.navPublicDashboard')}</span>
-              </Link>
-            </div>
-
-            {/* Desktop CTA */}
-            <div className="hidden lg:flex items-center gap-3 shrink-0">
-              <Link
-                to="/login"
-                className="text-gray-700 hover:text-gray-900 text-sm font-medium px-4 py-2 rounded-xl hover:bg-gray-100 transition-all whitespace-nowrap"
-              >
-                {t('home.login')}
-              </Link>
-              <Link
-                to="/register"
-                className="text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 px-5 py-2.5 rounded-xl shadow-sm hover:shadow transition-all inline-flex items-center gap-1.5 active:scale-[0.98] whitespace-nowrap"
-              >
-                {t('home.register')}
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-
-            {/* Mobile Menu Toggle */}
-            <div className="flex items-center gap-2 lg:hidden">
-              <button
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="p-2 text-gray-600 hover:text-gray-900 rounded-lg hover:bg-gray-100 transition cursor-pointer"
-                aria-label="Toggle menu"
-              >
-                {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Mobile Menu */}
-        <AnimatePresence>
-          {mobileMenuOpen && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="lg:hidden bg-white border-t border-gray-200 shadow-lg overflow-hidden max-h-[calc(100vh-4rem)] overflow-y-auto"
-            >
-              <div className="px-4 py-6 space-y-2">
-                <button onClick={() => scrollTo('features')} className="block w-full text-left px-4 py-2.5 text-gray-700 hover:bg-gray-50 rounded-lg transition font-medium">{t('home.navFeatures')}</button>
-                <button onClick={() => scrollTo('how-it-works')} className="block w-full text-left px-4 py-2.5 text-gray-700 hover:bg-gray-50 rounded-lg transition font-medium">{t('home.navHowItWorks')}</button>
-                <button onClick={() => scrollTo('pricing')} className="block w-full text-left px-4 py-2.5 text-gray-700 hover:bg-gray-50 rounded-lg transition font-medium">{t('home.navPricing')}</button>
-                <button onClick={() => scrollTo('testimonials')} className="block w-full text-left px-4 py-2.5 text-gray-700 hover:bg-gray-50 rounded-lg transition font-medium">{t('home.navTestimonials')}</button>
-                <button onClick={() => scrollTo('faq')} className="block w-full text-left px-4 py-2.5 text-gray-700 hover:bg-gray-50 rounded-lg transition font-medium">{t('home.navFaq')}</button>
-                <Link to="/dashboard-publik" className="flex items-center gap-2 w-full text-left px-4 py-2.5 text-blue-600 bg-blue-50 rounded-lg font-semibold transition">
-                  <BarChart3 className="w-4 h-4 text-blue-600" />
-                  <span>{t('home.navPublicDashboard')}</span>
-                </Link>
-                <div className="pt-4 border-t border-gray-100 flex flex-col gap-2">
-                  <Link to="/login" onClick={() => setMobileMenuOpen(false)} className="block text-center px-4 py-2.5 text-gray-700 hover:bg-gray-50 rounded-lg font-medium border border-gray-200">{t('home.login')}</Link>
-                  <Link to="/register" onClick={() => setMobileMenuOpen(false)} className="block text-center px-4 py-2.5 bg-blue-600 text-white font-semibold rounded-lg shadow-sm">{t('home.register')}</Link>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </nav>
+      <PublicNavbar />
 
       {/* ─── HERO SECTION ────────────────────────────────── */}
       <section className="relative pt-32 pb-20 md:pt-40 md:pb-28 overflow-hidden bg-gradient-to-b from-blue-50/40 via-white to-white">
@@ -341,38 +202,6 @@ const HomePage = () => {
             >
               {t('home.heroSubtitle')}
             </motion.p>
-
-            {/* CTA Buttons */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.3 }}
-              className="flex flex-col sm:flex-row justify-center gap-3 sm:gap-4"
-            >
-              <Link
-                to="/register"
-                className="inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl text-base font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-500/20 hover:shadow-lg transition-all active:scale-[0.98]"
-              >
-                <span>{t('home.ctaStart')}</span>
-                <ArrowRight className="w-5 h-5" />
-              </Link>
-
-              <Link
-                to="/dashboard-publik"
-                className="inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl text-base font-semibold bg-white border border-blue-200 text-blue-700 hover:bg-blue-50/70 transition-all active:scale-[0.98] shadow-sm"
-              >
-                <BarChart3 className="w-5 h-5 text-blue-600" />
-                <span>{t('home.navPublicDashboard')}</span>
-              </Link>
-
-              <Link
-                to="/login"
-                className="inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl text-base font-semibold border border-gray-300 text-gray-700 hover:text-gray-900 hover:bg-gray-50 transition-all active:scale-[0.98]"
-              >
-                {t('home.ctaLogin')}
-                <ChevronRight className="w-5 h-5 text-gray-400" />
-              </Link>
-            </motion.div>
 
             {/* Trust Badges */}
             <motion.div
@@ -710,34 +539,34 @@ const HomePage = () => {
             </p>
           </div>
 
-          <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
-            {/* Free Plan */}
-            <div className="p-8 rounded-2xl border border-gray-200 bg-white shadow-sm hover:border-gray-300 transition-all flex flex-col justify-between">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
+            {/* 1. Free Plan */}
+            <div className="p-6 rounded-2xl border border-gray-200 bg-white shadow-sm hover:border-gray-300 transition-all flex flex-col justify-between">
               <div>
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center">
+                <div className="flex items-center gap-3 mb-5">
+                  <div className="w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center shrink-0">
                     <Wallet className="w-5 h-5 text-gray-600" />
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-gray-900">{t('premium.planFree')}</h3>
-                    <p className="text-xs text-gray-500">{t('pricing.freeSubtitle')}</p>
+                    <h3 className="text-lg font-bold text-gray-900">{PLANS_CONFIG[PLAN_CODES.FREE].name}</h3>
+                    <p className="text-xs text-gray-500">{PLANS_CONFIG[PLAN_CODES.FREE].subtitle}</p>
                   </div>
                 </div>
 
-                <div className="mb-6">
-                  <span className="text-4xl font-extrabold text-gray-900">Rp 0</span>
-                  <span className="text-gray-500 text-sm ml-1.5">{t('premium.freeForever')}</span>
+                <div className="mb-5">
+                  <span className="text-3xl font-extrabold text-gray-900">Rp 0</span>
+                  <span className="text-gray-500 text-xs ml-1.5">selamanya</span>
                 </div>
 
-                <ul className="space-y-3 mb-8">
+                <ul className="space-y-2.5 mb-7">
                   {[
-                    `Maks ${PLANS_CONFIG[PLAN_CODES.FREE].limits.transactionsPerMonth} transaksi per bulan`,
-                    `Riwayat transaksi ${PLANS_CONFIG[PLAN_CODES.FREE].limits.historyDays} hari terakhir`,
-                    'Ringkasan saldo & total pemasukan/pengeluaran',
+                    `Maks ${PLANS_CONFIG[PLAN_CODES.FREE].limits.transactionsPerMonth} transaksi/bulan`,
+                    `Riwayat ${PLANS_CONFIG[PLAN_CODES.FREE].limits.historyDays} hari terakhir`,
+                    'Saldo & total pemasukan/pengeluaran',
                   ].map((item, i) => (
-                    <li key={i} className="flex items-center gap-3 text-sm text-gray-700">
-                      <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
-                      {item}
+                    <li key={i} className="flex items-start gap-2.5 text-xs text-gray-700">
+                      <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <span>{item}</span>
                     </li>
                   ))}
                 </ul>
@@ -745,48 +574,43 @@ const HomePage = () => {
 
               <Link
                 to="/register"
-                className="block w-full text-center py-3.5 rounded-xl border border-gray-300 text-gray-800 font-semibold hover:bg-gray-50 transition-all"
+                className="block w-full text-center py-3 rounded-xl border border-gray-300 text-gray-800 text-xs font-bold hover:bg-gray-50 transition-all"
               >
-                {t('home.ctaStart')}
+                Mulai Gratis
               </Link>
             </div>
 
-            {/* Premium Plan */}
-            <div className="relative p-8 rounded-2xl border-2 border-blue-600 bg-gradient-to-b from-blue-50/50 via-white to-white shadow-lg shadow-blue-500/10 flex flex-col justify-between">
-              {/* Popular badge */}
-              <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
-                <span className="px-4 py-1 rounded-full bg-blue-600 text-white text-xs font-bold shadow-sm">
-                  ⚡ {t('pricing.mostPopular')}
-                </span>
-              </div>
-
+            {/* 2. Premium 1 Bulan */}
+            <div className="p-6 rounded-2xl border border-gray-200 bg-white shadow-sm hover:border-blue-300 transition-all flex flex-col justify-between">
               <div>
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center">
+                <div className="flex items-center gap-3 mb-5">
+                  <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center shrink-0">
                     <Sparkles className="w-5 h-5 text-blue-600" />
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-gray-900">{t('premium.planMonthly')}</h3>
-                    <p className="text-xs text-blue-600 font-medium">{t('pricing.completeFeatures')}</p>
+                    <h3 className="text-lg font-bold text-gray-900">{PLANS_CONFIG[PLAN_CODES.MONTHLY].name}</h3>
+                    <p className="text-xs text-gray-500">Fleksibel 30 hari</p>
                   </div>
                 </div>
 
-                <div className="mb-6">
-                  <span className="text-4xl font-extrabold text-gray-900">Rp 29.000</span>
-                  <span className="text-gray-500 text-sm ml-1.5">/{t('pricing.perMonth')}</span>
+                <div className="mb-5">
+                  <span className="text-3xl font-extrabold text-blue-600">
+                    {formatCurrency(PLANS_CONFIG[PLAN_CODES.MONTHLY].defaultPrice)}
+                  </span>
+                  <span className="text-gray-500 text-xs ml-1">/30 hari</span>
                 </div>
 
-                <ul className="space-y-3 mb-8">
+                <ul className="space-y-2.5 mb-7">
                   {[
-                    'Transaksi tanpa batas & riwayat hingga 12 bulan',
-                    'Grafik arus kas bulanan & ekspor Excel (.xlsx)',
+                    'Transaksi tanpa batas & riwayat 12 bulan',
                     `Maks ${PLANS_CONFIG[PLAN_CODES.MONTHLY].limits.customCategoriesMax} kategori kustom & ${PLANS_CONFIG[PLAN_CODES.MONTHLY].limits.budgetsMax} anggaran`,
-                    `OCR scan nota AI (${PLANS_CONFIG[PLAN_CODES.MONTHLY].limits.ocrScansPerMonth}/bulan) & PDF bulanan`,
-                    'Dukungan pelanggan via email',
+                    'Grafik dasar (bulanan) & ekspor Excel (.xlsx)',
+                    `OCR scan AI (${PLANS_CONFIG[PLAN_CODES.MONTHLY].limits.ocrScansPerMonth}/bln) & PDF bulanan`,
+                    'Dukungan via email',
                   ].map((item, i) => (
-                    <li key={i} className="flex items-center gap-3 text-sm text-gray-800">
-                      <CheckCircle className="w-4 h-4 text-blue-600 shrink-0" />
-                      {item}
+                    <li key={i} className="flex items-start gap-2.5 text-xs text-gray-700">
+                      <CheckCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                      <span>{item}</span>
                     </li>
                   ))}
                 </ul>
@@ -794,92 +618,127 @@ const HomePage = () => {
 
               <Link
                 to="/pricing"
-                className="block w-full text-center py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition-all shadow-md shadow-blue-500/20"
+                className="block w-full text-center py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-sm"
               >
-                <span className="inline-flex items-center justify-center gap-2">
-                  {t('pricing.viewDetailPlans')}
-                  <ArrowRight className="w-4 h-4" />
+                Pilih 1 Bulan
+              </Link>
+            </div>
+
+            {/* 3. Premium 1 Tahun (Paling Populer) */}
+            <div className="relative p-6 rounded-2xl border-2 border-blue-600 bg-gradient-to-b from-blue-50/50 via-white to-white shadow-lg shadow-blue-500/10 flex flex-col justify-between">
+              <div className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap">
+                <span className="px-3.5 py-1 rounded-full bg-blue-600 text-white text-[10px] font-extrabold uppercase tracking-wider shadow-sm">
+                  Paling Populer
                 </span>
+              </div>
+
+              <div>
+                <div className="flex items-center gap-3 mb-5">
+                  <div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center shrink-0">
+                    <Zap className="w-5 h-5 text-blue-600" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-blue-600">{PLANS_CONFIG[PLAN_CODES.YEARLY].name}</h3>
+                    <p className="text-xs text-blue-700 font-medium">Akses 365 hari • Hemat</p>
+                  </div>
+                </div>
+
+                <div className="mb-5">
+                  <span className="text-3xl font-extrabold text-blue-700">
+                    {formatCurrency(PLANS_CONFIG[PLAN_CODES.YEARLY].defaultPrice)}
+                  </span>
+                  <span className="text-gray-500 text-xs ml-1">/tahun</span>
+                </div>
+
+                <ul className="space-y-2.5 mb-7">
+                  {[
+                    'Transaksi, riwayat & anggaran tanpa batas',
+                    `Maks ${PLANS_CONFIG[PLAN_CODES.YEARLY].limits.customCategoriesMax} kategori kustom`,
+                    'Grafik lengkap + bandingkan periode',
+                    'Ekspor Excel & CSV + PDF bulanan/tahunan',
+                    `OCR scan AI (${PLANS_CONFIG[PLAN_CODES.YEARLY].limits.ocrScansPerMonth}/bln) & dukungan prioritas`,
+                  ].map((item, i) => (
+                    <li key={i} className="flex items-start gap-2.5 text-xs text-gray-800">
+                      <CheckCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <Link
+                to="/pricing"
+                className="block w-full text-center py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-md shadow-blue-500/20"
+              >
+                Pilih 1 Tahun
+              </Link>
+            </div>
+
+            {/* 4. Unlimited */}
+            <div className="relative p-6 rounded-2xl border border-gray-800 bg-gradient-to-b from-slate-900 to-gray-900 text-white shadow-xl flex flex-col justify-between">
+              <div className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap">
+                <span className="px-3.5 py-1 rounded-full bg-orange-500 text-white text-[10px] font-extrabold uppercase tracking-wider shadow-sm">
+                  Best Value • Sekali Bayar
+                </span>
+              </div>
+
+              <div>
+                <div className="flex items-center gap-3 mb-5">
+                  <div className="w-10 h-10 rounded-xl bg-orange-500/20 flex items-center justify-center shrink-0">
+                    <Shield className="w-5 h-5 text-orange-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-orange-400">{PLANS_CONFIG[PLAN_CODES.LIFETIME].name}</h3>
+                    <p className="text-xs text-gray-300">Seumur hidup</p>
+                  </div>
+                </div>
+
+                <div className="mb-5">
+                  <span className="text-3xl font-extrabold text-orange-300">
+                    {formatCurrency(PLANS_CONFIG[PLAN_CODES.LIFETIME].defaultPrice)}
+                  </span>
+                  <span className="text-gray-400 text-xs ml-1">sekali bayar</span>
+                </div>
+
+                <ul className="space-y-2.5 mb-7">
+                  {[
+                    'Semua fitur paket 1 Tahun tanpa perpanjangan',
+                    'Kategori kustom, anggaran & riwayat tanpa batas',
+                    `OCR tanpa batas (pemakaian wajar ${PLANS_CONFIG[PLAN_CODES.LIFETIME].limits.ocrScansPerMonth}/bln)`,
+                    'Ekspor Excel, CSV & PDF bulanan/tahunan',
+                    'Dukungan prioritas selamanya',
+                  ].map((item, i) => (
+                    <li key={i} className="flex items-start gap-2.5 text-xs text-gray-200">
+                      <CheckCircle className="w-4 h-4 text-orange-400 shrink-0 mt-0.5" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <Link
+                to="/pricing"
+                className="block w-full text-center py-3 rounded-xl bg-gradient-to-r from-orange-400 to-amber-500 hover:from-orange-500 hover:to-amber-600 text-slate-950 text-xs font-extrabold transition-all shadow-lg shadow-orange-500/20"
+              >
+                Pilih Unlimited
               </Link>
             </div>
           </div>
-        </div>
-      </Section>
 
-      {/* ─── TESTIMONIALS ────────────────────────────────── */}
-      <Section id="testimonials" className="scroll-mt-20 py-20 md:py-28 border-t border-gray-100 bg-gray-50/40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <span className="inline-block px-4 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-xs font-bold tracking-wider uppercase mb-4">
-              {t('home.testimonialsBadge')}
-            </span>
-            <h2 className="text-3xl md:text-4xl font-extrabold text-gray-900 tracking-tight mb-4">
-              {t('home.testimonialsTitle')}
-            </h2>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-6">
-            {testimonials.map((tItem, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 25 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.1 }}
-                className="p-7 rounded-2xl border border-gray-200 bg-white shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex gap-1 mb-4">
-                    {Array.from({ length: tItem.rating }).map((_, j) => (
-                      <Star key={j} className="w-4 h-4 fill-amber-400 text-amber-400" />
-                    ))}
-                  </div>
-
-                  <p className="text-gray-700 text-sm leading-relaxed mb-6 italic">
-                    &ldquo;{tItem.text}&rdquo;
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-3 pt-4 border-t border-gray-100">
-                  <div className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-sm">
-                    {tItem.name.charAt(0)}
-                  </div>
-                  <div>
-                    <p className="text-gray-900 font-semibold text-sm">{tItem.name}</p>
-                    <p className="text-gray-500 text-xs">{tItem.role}</p>
-                  </div>
-                </div>
-              </motion.div>
-            ))}
+          <div className="text-center mt-10">
+            <Link
+              to="/pricing"
+              className="inline-flex items-center gap-2 text-sm font-bold text-blue-600 hover:text-blue-700 hover:underline"
+            >
+              <span>Lihat Perbandingan Lengkap Semua Paket</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
         </div>
       </Section>
 
-      {/* ─── FAQ SECTION ──────────────────────────────────── */}
-      <Section id="faq" className="scroll-mt-20 py-20 md:py-28 bg-white border-t border-gray-100">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <span className="inline-block px-4 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold tracking-wider uppercase mb-4">
-              {t('home.faqBadge')}
-            </span>
-            <h2 className="text-3xl md:text-4xl font-extrabold text-gray-900 tracking-tight mb-4">
-              {t('home.faqTitle')}
-            </h2>
-          </div>
-
-          <div className="space-y-3">
-            {faqs.map((faq, i) => (
-              <FAQItem
-                key={i}
-                q={faq.q}
-                a={faq.a}
-                isOpen={openFAQ === i}
-                onClick={() => setOpenFAQ(openFAQ === i ? null : i)}
-              />
-            ))}
-          </div>
-        </div>
-      </Section>
+      {/* ─── USER FEEDBACK & STAR RATING ─────────────────── */}
+      <FeedbackSection />
 
       {/* ─── FINAL CTA ───────────────────────────────────── */}
       <Section className="py-20 md:py-24 bg-gray-50/60 border-t border-gray-100">

@@ -2,7 +2,7 @@ import { useEffect, useState, useMemo, useCallback } from 'react';
 import { fetchPublicTransactions } from '../lib/api';
 import { calculateStats, parseSafeDate } from '../utils/calculations';
 import { normalizeCategory } from '../utils/format';
-import { Link } from 'react-router-dom';
+import { PublicNavbar } from '../components/layout/PublicNavbar';
 import { LogIn, TrendingUp, ShieldCheck, BarChart3, ArrowDown, AlertTriangle, Quote, PieChart, PiggyBank, Lightbulb, Sparkles, Search, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useLanguage } from '../hooks/useLanguage';
@@ -318,52 +318,8 @@ const PublicDashboard = () => {
 
     return (
         <div className="min-h-screen bg-white text-gray-900 font-sans">
-            {/* Navbar */}
-            <nav className="fixed top-0 left-0 w-full bg-white/85 backdrop-blur-md z-50 border-b border-gray-100">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="flex justify-between h-16 items-center gap-2">
-                        <Link to="/" className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-                            <motion.img
-                                initial={{ scale: 0.8, opacity: 0 }}
-                                animate={{ scale: 1, opacity: 1 }}
-                                transition={{ duration: 0.5 }}
-                                src="/logo.jpg"
-                                alt={t('appName')}
-                                width="36"
-                                height="36"
-                                decoding="async"
-                                loading="eager"
-                                className="w-9 h-9 rounded-lg object-cover shadow-sm"
-                            />
-                            <h1 className="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-700 to-blue-500 whitespace-nowrap">
-                                {t('appName')}
-                            </h1>
-                        </Link>
-                        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-                            <Link to="/" className="hidden sm:inline-block text-gray-600 hover:text-blue-600 text-xs sm:text-sm font-medium px-2.5 py-1.5 rounded-lg hover:bg-gray-50 transition whitespace-nowrap">
-                                {lang === 'en' ? 'Home' : 'Beranda'}
-                            </Link>
-                            <Link to="/pricing" className="text-amber-600 hover:text-amber-700 text-xs sm:text-sm font-bold transition flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-amber-50 shrink-0">
-                                <Sparkles className="w-4 h-4 text-amber-500" />
-                                <span className="hidden md:inline whitespace-nowrap">{t('nav.upgradePremium')}</span>
-                            </Link>
-                            <Link
-                                to="/register"
-                                className="hidden md:inline-flex items-center text-xs font-semibold text-blue-600 hover:text-blue-700 px-3 py-1.5 rounded-full border border-blue-200 hover:bg-blue-50 transition whitespace-nowrap"
-                            >
-                                {t('home.register')}
-                            </Link>
-                            <Link
-                                to="/login"
-                                className="flex items-center gap-1.5 text-xs sm:text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 px-3 sm:px-3.5 py-1.5 rounded-full transition shadow-sm whitespace-nowrap shrink-0"
-                            >
-                                <LogIn className="w-3.5 h-3.5" />
-                                <span>{t('public.loginAdmin')}</span>
-                            </Link>
-                        </div>
-                    </div>
-                </div>
-            </nav>
+            {/* Shared Consistent Navbar */}
+            <PublicNavbar />
 
             <main id="main-content">
                 {/* Hero Section */}

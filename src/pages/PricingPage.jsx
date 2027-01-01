@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient';
 import { 
     fetchPlans, 
@@ -17,14 +17,15 @@ import {
 } from '../config/plans.config';
 import { PlanComparisonTable } from '../components/pricing/PlanComparisonTable';
 import { CheckoutModal } from '../components/pricing/CheckoutModal';
+import { PublicNavbar } from '../components/layout/PublicNavbar';
 import { useLanguage } from '../hooks/useLanguage';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { 
-    Check, X, Sparkles, Shield, Award, ArrowLeft
+    Check, X, Sparkles, Shield, Award
 } from 'lucide-react';
 
 const PricingPage = () => {
-    const { t, lang, formatCurrency } = useLanguage();
+    const { formatCurrency } = useLanguage();
     usePageTitle('premium.pricingTitle');
 
     const navigate = useNavigate();
@@ -235,34 +236,9 @@ const PricingPage = () => {
     };
 
     return (
-        <main className="min-h-screen bg-gray-50 text-gray-900 pb-20">
-            {/* Header / Navbar */}
-            <header className="bg-white border-b border-gray-200 sticky top-0 z-30 shadow-sm">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                        <Link to="/dashboard-publik" className="flex items-center text-gray-600 hover:text-blue-600 font-medium text-xs sm:text-sm transition whitespace-nowrap">
-                            <ArrowLeft className="w-4 h-4 mr-1.5 shrink-0" />
-                            <span className="truncate">{t('auth.backToPublic')}</span>
-                        </Link>
-                        <span className="text-gray-300 hidden sm:inline">•</span>
-                        <Link to="/" className="hidden sm:inline text-xs text-gray-500 hover:text-gray-800 font-medium transition whitespace-nowrap">
-                            {lang === 'en' ? 'Home' : 'Beranda'}
-                        </Link>
-                    </div>
-
-                    <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-                        {user ? (
-                            <Link to="/admin" className="text-xs font-bold px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 transition whitespace-nowrap">
-                                {t('nav.dashboard')}
-                            </Link>
-                        ) : (
-                            <Link to="/login" className="text-xs font-bold px-3.5 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition shadow-sm whitespace-nowrap">
-                                {t('home.login')}
-                            </Link>
-                        )}
-                    </div>
-                </div>
-            </header>
+        <main className="min-h-screen bg-gray-50 text-gray-900 pb-20 pt-16">
+            {/* Shared Consistent Navbar */}
+            <PublicNavbar user={user} />
 
             {/* Banner Section */}
             <section className="pt-12 pb-8 text-center max-w-4xl mx-auto px-4">
