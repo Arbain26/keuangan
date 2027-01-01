@@ -16,7 +16,6 @@ export function TransactionForm({
   onSubmit,
   isSubmitting,
   currency,
-  exchangeRate,
   formatNumberInput,
   isCustomCategory,
   setIsCustomCategory,
@@ -129,7 +128,7 @@ export function TransactionForm({
             </label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600 text-sm font-bold font-mono">
-                {currency === 'USD' ? '$' : 'Rp'}
+                Rp
               </span>
               <input
                 id="trans-amount"
@@ -141,15 +140,6 @@ export function TransactionForm({
                 required
               />
             </div>
-            {formData.amount && (
-              <p className="text-[10px] text-gray-500 mt-1 pl-1">
-                {currency === 'USD' ? (
-                  <span>≈ Rp {((Number(formData.amount.replace(/\D/g, '') || 0)) * exchangeRate).toLocaleString('id-ID')} (Kurs: 1 USD = Rp {exchangeRate.toLocaleString('id-ID')})</span>
-                ) : (
-                  <span>≈ ${(((Number(formData.amount.replace(/\D/g, '') || 0)) / exchangeRate)).toFixed(2)} USD (Kurs: 1 USD = Rp {exchangeRate.toLocaleString('id-ID')})</span>
-                )}
-              </p>
-            )}
           </div>
 
           {/* Category Select */}

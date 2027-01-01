@@ -2,9 +2,19 @@ import { supabase } from './supabaseClient';
 
 export const fetchPublicTransactions = async () => {
     try {
+        if (!supabase) return [];
+        const { data: userData } = await supabase.auth.getUser();
+        const userId = userData?.user?.id;
+
+        // Privasi ketat: pengunjung yang belum login tidak boleh melihat transaksi user mana pun
+        if (!userId) {
+            return [];
+        }
+
         const { data, error } = await supabase
             .from('transactions')
             .select('*')
+            .eq('user_id', userId)
             .order('date', { ascending: false });
 
         if (error) throw error;
@@ -15,18 +25,15 @@ export const fetchPublicTransactions = async () => {
     }
 };
 
-export const fetchTransactions = async (options = {}) => {
+export const fetchTransactions = async () => {
     try {
-        if (options?.isPublic) {
-            return await fetchPublicTransactions();
-        }
-
+        if (!supabase) return [];
         const { data: userData } = await supabase.auth.getUser();
         const userId = userData?.user?.id;
-        
-        // Jika belum login, fallback ambil transaksi publik agar tampilan publik tidak kosong
+
+        // Jika belum login, kembalikan array kosong agar data user lain tidak pernah bocor
         if (!userId) {
-            return await fetchPublicTransactions();
+            return [];
         }
 
         const { data, error } = await supabase

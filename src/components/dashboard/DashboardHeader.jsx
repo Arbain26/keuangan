@@ -8,8 +8,6 @@ import { Menu, X, Clock, Crown, LogOut } from 'lucide-react';
 export function DashboardHeader({
   user,
   isAdminUtama,
-  currency,
-  onSetCurrency,
   userTimezoneLabel,
   currentTime,
   isSidebarOpen,
@@ -53,32 +51,6 @@ export function DashboardHeader({
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-3 md:gap-4 shrink-0">
-        {/* Currency Switcher */}
-        <div className="flex items-center bg-gray-100 p-0.5 rounded-xl border border-gray-200/80 shadow-sm shrink-0">
-          <button
-            type="button"
-            onClick={() => onSetCurrency('IDR')}
-            className={`px-2 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-bold rounded-lg transition-all whitespace-nowrap ${
-              currency === 'IDR' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-600 hover:text-gray-900'
-            }`}
-            title="Format Mata Uang: Rupiah (IDR)"
-          >
-            <span className="sm:hidden">IDR</span>
-            <span className="hidden sm:inline">IDR (Rp)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onSetCurrency('USD')}
-            className={`px-2 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-bold rounded-lg transition-all whitespace-nowrap ${
-              currency === 'USD' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-600 hover:text-gray-900'
-            }`}
-            title="Currency: US Dollar (USD)"
-          >
-            <span className="sm:hidden">USD</span>
-            <span className="hidden sm:inline">USD ($)</span>
-          </button>
-        </div>
-
         {/* Live Clock */}
         <div className="hidden lg:flex flex-col items-end border-l border-gray-200 pl-3 md:pl-4">
           <span className="text-[11px] font-bold text-gray-800">

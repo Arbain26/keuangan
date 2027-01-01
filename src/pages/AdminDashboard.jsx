@@ -113,8 +113,8 @@ const AdminDashboard = () => {
     // Financial Data States
     const [transactions, setTransactions] = useState([]);
     const [budgets, setBudgets] = useState({});
-    const [currency, setCurrency] = useState(() => localStorage.getItem('keuangan_currency') || 'IDR');
-    const [exchangeRate] = useState(16200);
+    const currency = 'IDR';
+    const exchangeRate = 16200;
 
     // Form States
     const [editingId, setEditingId] = useState(null);
@@ -171,11 +171,6 @@ const AdminDashboard = () => {
     const showToast = (message, type = 'success') => {
         setToast({ message, type });
         setTimeout(() => setToast(null), 3000);
-    };
-
-    const handleSetCurrency = (newCurr) => {
-        setCurrency(newCurr);
-        localStorage.setItem('keuangan_currency', newCurr);
     };
 
     const displayCurrency = (amount) => {
@@ -924,8 +919,6 @@ const AdminDashboard = () => {
             <DashboardHeader
                 user={user}
                 isAdminUtama={isAdminUtama}
-                currency={currency}
-                onSetCurrency={handleSetCurrency}
                 userTimezoneLabel={userTimezoneLabel}
                 currentTime={currentTime}
                 isSidebarOpen={isSidebarOpen}
