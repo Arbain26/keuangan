@@ -47,7 +47,7 @@ export default defineConfig({
     })
   ],
   build: {
-    sourcemap: true,
+    sourcemap: false,
     cssCodeSplit: true,
     rollupOptions: {
       output: {
