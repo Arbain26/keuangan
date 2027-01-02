@@ -178,14 +178,17 @@ const HomePage = () => {
 
   return (
     <div className="public-dark-scope min-h-screen bg-white text-gray-900 font-sans selection:bg-blue-100 selection:text-blue-900 transition-colors duration-200">
-      {/* ─── NAVBAR ──────────────────────────────────────── */}
-      <PublicNavbar />
+      {/* ─── NAVBAR (Desktop & Tablet >= md) ─────────────── */}
+      <div className="hidden md:block">
+        <PublicNavbar />
+      </div>
 
       {/* ─── MOBILE / PWA NATIVE HERO (< md) ────────────── */}
       <MobilePwaHero
         isAuthenticated={isAuthenticated}
         isStandalone={isStandalone}
         onTriggerInstall={triggerInstall}
+        onSkipToContent={() => scrollToSection('features')}
       />
 
       {/* ─── DESKTOP HERO SECTION (>= md) ───────────────── */}

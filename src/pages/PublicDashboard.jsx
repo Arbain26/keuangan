@@ -2,8 +2,10 @@ import { useEffect, useState, useMemo, useCallback } from 'react';
 import { fetchPublicTransactions } from '../lib/api';
 import { calculateStats, parseSafeDate } from '../utils/calculations';
 import { normalizeCategory } from '../utils/format';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { PublicNavbar } from '../components/layout/PublicNavbar';
+import { MobileHomeOverview } from '../components/dashboard/MobileHomeOverview';
+import { MobileBottomNav } from '../components/dashboard/MobileBottomNav';
 import { LogIn, TrendingUp, ShieldCheck, BarChart3, ArrowDown, AlertTriangle, Quote, PieChart, PiggyBank, Lightbulb, Sparkles, Search, ChevronLeft, ChevronRight, X, Download } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useLanguage } from '../hooks/useLanguage';
@@ -59,6 +61,7 @@ const SAMPLE_PUBLIC_TRANSACTIONS = [
 ];
 
 const PublicDashboard = () => {
+    const navigate = useNavigate();
     const { t, lang, formatCurrency, formatDate, formatCompact } = useLanguage();
     usePageTitle('public.title');
 
@@ -325,8 +328,36 @@ const PublicDashboard = () => {
             <PublicNavbar />
 
             <main id="main-content">
-                {/* Hero Section */}
-                <section className="pt-28 pb-8 px-4 bg-gradient-to-b from-blue-50/70 via-white to-gray-50 border-b border-gray-100">
+                {/* Mobile / PWA Fintech Home View (< md) */}
+                <section className="md:hidden pt-20 pb-24 px-4 bg-gray-50/70 space-y-4">
+                    {isDemoMode && (
+                        <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-blue-50 border border-blue-200 rounded-2xl text-[11px] text-blue-800 font-medium">
+                            <span className="truncate">Mode Simulasi Transparansi</span>
+                            <Link to="/register" className="font-bold underline text-blue-700 shrink-0">
+                                Daftar Gratis
+                            </Link>
+                        </div>
+                    )}
+                    <MobileHomeOverview
+                        balance={publicBalance}
+                        totalIncome={publicIncome}
+                        totalExpense={publicExpense}
+                        activePeriod={activePeriod}
+                        onSelectPeriod={(periodId) => {
+                            setActivePeriod(periodId);
+                            setCurrentPage(1);
+                        }}
+                        recentTransactions={filteredTransactions}
+                        displayCurrency={formatCurrency}
+                        displayDate={formatDate}
+                        getCategoryLabel={getCategoryDisplay}
+                        onSelectTab={() => navigate('/admin')}
+                        onTriggerScanReceipt={() => navigate('/admin')}
+                    />
+                </section>
+
+                {/* Desktop Hero Section (>= md) */}
+                <section className="hidden md:block pt-28 pb-8 px-4 bg-gradient-to-b from-blue-50/70 via-white to-gray-50 border-b border-gray-100">
                     <div className="max-w-7xl mx-auto text-center">
                         <motion.div
                             initial="hidden"
@@ -371,8 +402,8 @@ const PublicDashboard = () => {
                     </div>
                 </section>
 
-                {/* Stats Section */}
-                <section id="stats-section" className="scroll-mt-20 py-8 sm:py-12 px-4 bg-gray-50/70">
+                {/* Stats Section (>= md) */}
+                <section id="stats-section" className="hidden md:block scroll-mt-20 py-8 sm:py-12 px-4 bg-gray-50/70">
                     <div className="max-w-7xl mx-auto">
                         <div className="flex flex-col gap-6 mb-10">
                             {/* Quick Period Filter Buttons */}
@@ -814,9 +845,16 @@ const PublicDashboard = () => {
                     </motion.div>
                 </section>
             </main>
-            <footer className="bg-white border-t py-12 text-center text-gray-600 text-sm">
+            <footer className="hidden md:block bg-white border-t py-12 text-center text-gray-600 text-sm">
                 <p>{t('public.footer', { year: new Date().getFullYear() })}</p>
             </footer>
+            <MobileBottomNav
+                activeTab="dashboard"
+                onSelectTab={(tab) => {
+                    if (tab === 'dashboard') return;
+                    navigate('/admin');
+                }}
+            />
         </div>
     );
 };

@@ -4,10 +4,10 @@ import { ArrowRight, Download } from 'lucide-react';
 /**
  * Mobile/PWA native-style onboarding hero card (shown on screens < md).
  */
-export function MobilePwaHero({ isAuthenticated, isStandalone, onTriggerInstall }) {
+export function MobilePwaHero({ isAuthenticated, isStandalone, onTriggerInstall, onSkipToContent }) {
   return (
-    <section className="md:hidden pt-20 pb-6 px-4">
-      <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#051438] via-[#0a276e] to-[#0f3899] text-white p-6 shadow-2xl border border-blue-400/20">
+    <section className="md:hidden">
+      <div className="relative min-h-[100dvh] flex flex-col justify-between overflow-hidden bg-gradient-to-br from-[#041030] via-[#0a276e] to-[#0f3899] text-white px-6 pt-6 pb-8">
         {/* Decorative light curves */}
         <div className="absolute -top-20 -right-20 w-56 h-56 rounded-full bg-sky-400/15 blur-2xl pointer-events-none" />
         <div className="absolute bottom-16 -left-16 w-48 h-48 rounded-full bg-indigo-500/25 blur-2xl pointer-events-none" />
@@ -22,9 +22,18 @@ export function MobilePwaHero({ isAuthenticated, isStandalone, onTriggerInstall 
               <span className="w-4 h-1 rounded-full bg-white/25" />
             </div>
           </div>
-          <Link to={isAuthenticated ? '/admin' : '/login'} className="text-blue-100 hover:text-white">
-            {isAuthenticated ? 'Dashboard' : 'Masuk'}
-          </Link>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onSkipToContent}
+              className="text-blue-200/90 hover:text-white text-xs font-semibold cursor-pointer"
+            >
+              Lewati
+            </button>
+            <Link to={isAuthenticated ? '/admin' : '/login'} className="text-white font-bold text-xs">
+              {isAuthenticated ? 'Dashboard' : 'Masuk'}
+            </Link>
+          </div>
         </div>
 
         {/* Brand */}

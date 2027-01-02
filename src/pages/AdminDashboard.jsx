@@ -956,8 +956,8 @@ const AdminDashboard = () => {
                             </div>
                         ) : (
                             <>
-                                {/* Page Header Bar (hidden on mobile dashboard overview for sleek native app card header) */}
-                                <div className={`${activeTab === 'dashboard' ? 'hidden md:flex' : 'flex'} flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-gray-200/80 pb-5 md:pb-6`}>
+                                {/* Page Header Bar (hidden on mobile dashboard & analytics for sleek native app header) */}
+                                <div className={`${(activeTab === 'dashboard' || activeTab === 'reports') ? 'hidden md:flex' : 'flex'} flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-gray-200/80 pb-5 md:pb-6`}>
                                     <div>
                                         <div className="flex items-center gap-2 mb-1">
                                             <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100">

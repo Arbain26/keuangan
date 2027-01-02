@@ -1,8 +1,10 @@
-import { useState } from 'react';
-import { Doughnut, Line } from 'react-chartjs-2';
+import { useState, useMemo } from 'react';
+import { Doughnut, Bar } from 'react-chartjs-2';
 import { Link } from 'react-router-dom';
 import {
+  ChevronLeft,
   ChevronRight,
+  Calendar,
   Lock,
   Printer,
   Download,
@@ -44,8 +46,49 @@ export function MobileAnalyticsView({
       ? Math.round(((totalBudgetLimit - totalExpense) / totalBudgetLimit) * 100)
       : null;
 
+  // Build rounded Bar chart dataset matching Screen 3 ("Spending Trend")
+  const barTrendData = useMemo(() => {
+    const labels = chartData?.labels || [];
+    const rawDataset = chartData?.datasets?.[0]?.data || [];
+    const lastIdx = Math.max(0, rawDataset.length - 1);
+    return {
+      labels,
+      datasets: [
+        {
+          label: 'Arus Kas',
+          data: rawDataset,
+          backgroundColor: rawDataset.map((_, i) => (i === lastIdx ? '#0a2c7d' : '#60a5fa')),
+          borderRadius: 8,
+          borderSkipped: false,
+          maxBarThickness: 28,
+        },
+      ],
+    };
+  }, [chartData]);
+
   return (
     <div className="md:hidden space-y-5">
+      {/* Native Mobile Analytics Top Bar */}
+      <div className="flex items-center justify-between pt-1">
+        <button
+          type="button"
+          onClick={() => onSelectTab('dashboard')}
+          aria-label="Kembali ke Beranda"
+          className="w-9 h-9 rounded-full bg-white border border-gray-200/90 shadow-sm flex items-center justify-center text-gray-700 hover:bg-gray-50 cursor-pointer"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+        <h2 className="text-base font-extrabold text-gray-900 tracking-tight">Analitik</h2>
+        <button
+          type="button"
+          onClick={() => onSelectTab('transactions')}
+          aria-label="Lihat Kalender Transaksi"
+          className="w-9 h-9 rounded-full bg-white border border-gray-200/90 shadow-sm flex items-center justify-center text-gray-700 hover:bg-gray-50 cursor-pointer"
+        >
+          <Calendar className="w-4 h-4" />
+        </button>
+      </div>
+
       {/* Segment Pill Tabs */}
       <div className="flex items-center gap-1.5 bg-white p-1.5 rounded-2xl border border-gray-200/80 shadow-sm overflow-x-auto">
         {[
@@ -235,7 +278,7 @@ export function MobileAnalyticsView({
               </div>
             </div>
             <div className="h-48">
-              <Line data={chartData} options={chartOptions} />
+              <Bar data={barTrendData} options={chartOptions} />
             </div>
           </div>
         </>
