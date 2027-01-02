@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { PublicNavbar } from '../components/layout/PublicNavbar';
 import { FeedbackSection } from '../components/home/FeedbackSection';
+import { MobilePwaHero } from '../components/home/MobilePwaHero';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { fetchTransactions, fetchPlatformStats } from '../lib/api';
 import { calculateStats } from '../utils/calculations';
@@ -180,8 +181,15 @@ const HomePage = () => {
       {/* ─── NAVBAR ──────────────────────────────────────── */}
       <PublicNavbar />
 
-      {/* ─── HERO SECTION ────────────────────────────────── */}
-      <section className="relative pt-32 pb-20 md:pt-40 md:pb-28 overflow-hidden bg-gradient-to-b from-blue-50/40 via-white to-white">
+      {/* ─── MOBILE / PWA NATIVE HERO (< md) ────────────── */}
+      <MobilePwaHero
+        isAuthenticated={isAuthenticated}
+        isStandalone={isStandalone}
+        onTriggerInstall={triggerInstall}
+      />
+
+      {/* ─── DESKTOP HERO SECTION (>= md) ───────────────── */}
+      <section className="hidden md:block relative pt-32 pb-20 md:pt-40 md:pb-28 overflow-hidden bg-gradient-to-b from-blue-50/40 via-white to-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 w-full">
           <div className="text-center max-w-3xl mx-auto">
             {/* Badge */}

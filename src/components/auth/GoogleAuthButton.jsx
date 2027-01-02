@@ -47,7 +47,7 @@ export function GoogleAuthButton({
       type="button"
       onClick={handleGoogleAuth}
       disabled={disabled || isRedirecting}
-      className="w-full flex items-center justify-center gap-3 py-3.5 px-4 bg-white hover:bg-gray-50 text-gray-800 border border-gray-200 rounded-xl font-semibold text-sm transition shadow-sm active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
+      className="w-full flex items-center justify-center gap-3 py-3.5 px-4 bg-white dark:bg-[#171926] hover:bg-gray-50 dark:hover:bg-[#1f2233] text-gray-800 dark:text-slate-100 border border-gray-200 dark:border-white/10 rounded-2xl font-semibold text-sm transition shadow-sm active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
     >
       <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
         <path

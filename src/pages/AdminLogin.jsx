@@ -2,178 +2,226 @@ import { useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { recordUserLoginOrRegister } from '../utils/subscriptionEngine';
-import { Lock, Mail, ArrowRight, LayoutDashboard, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import {
+  Lock,
+  Mail,
+  ArrowLeft,
+  LayoutDashboard,
+  AlertCircle,
+  Eye,
+  EyeOff,
+  Moon,
+  Sun,
+} from 'lucide-react';
 import { useLanguage } from '../hooks/useLanguage';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { useDarkMode } from '../hooks/useDarkMode';
 import { GoogleAuthButton } from '../components/auth/GoogleAuthButton';
+import { AuthPlanetGraphic } from '../components/auth/AuthPlanetGraphic';
 
 const AdminLogin = () => {
-    const { t } = useLanguage();
-    usePageTitle('auth.loginButton');
+  const { t } = useLanguage();
+  const { isDark, toggleDarkMode } = useDarkMode();
+  usePageTitle('auth.loginButton');
 
-    const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
-    const [showPassword, setShowPassword] = useState(false);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState(null);
-    const navigate = useNavigate();
-    const [searchParams] = useSearchParams();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
-    const rawRedirect = searchParams.get('redirect');
-    const safeRedirect = rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
-        ? rawRedirect
-        : '/admin';
+  const rawRedirect = searchParams.get('redirect');
+  const safeRedirect =
+    rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
+      ? rawRedirect
+      : '/admin';
 
-    const translateAuthError = (msg) => {
-        if (!msg) return t('errors.generic');
-        const key = `errors.${msg}`;
-        const translated = t(key);
-        return translated !== key ? translated : msg;
-    };
+  const translateAuthError = (msg) => {
+    if (!msg) return t('errors.generic');
+    const key = `errors.${msg}`;
+    const translated = t(key);
+    return translated !== key ? translated : msg;
+  };
 
-    const handleLogin = async (e) => {
-        e.preventDefault();
-        setLoading(true);
-        setError(null);
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
 
-        try {
-            const { data, error: signInError } = await supabase.auth.signInWithPassword({
-                email,
-                password,
-            });
+    try {
+      const { data, error: signInError } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
 
-            if (signInError) {
-                setError(translateAuthError(signInError.message));
-                return;
-            }
+      if (signInError) {
+        setError(translateAuthError(signInError.message));
+        return;
+      }
 
-            if (data?.user) {
-                await recordUserLoginOrRegister(data.user);
-            }
-            navigate(safeRedirect, { replace: true });
-        } catch (err) {
-            console.error('Login error:', err);
-            setError(t('errors.network'));
-        } finally {
-            setLoading(false);
-        }
-    };
+      if (data?.user) {
+        await recordUserLoginOrRegister(data.user);
+      }
+      navigate(safeRedirect, { replace: true });
+    } catch (err) {
+      console.error('Login error:', err);
+      setError(t('errors.network'));
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    return (
-        <main className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4 pt-16 pb-8 relative overflow-hidden">
-            {/* Background Accents */}
-            <div className="absolute top-[-20%] left-[-10%] w-[500px] h-[500px] bg-blue-500/10 rounded-full blur-[120px] pointer-events-none"></div>
-            <div className="absolute bottom-[-20%] right-[-10%] w-[500px] h-[500px] bg-indigo-500/10 rounded-full blur-[120px] pointer-events-none"></div>
+  return (
+    <main className="min-h-screen bg-gray-50 dark:bg-[#0b0d17] text-gray-900 dark:text-white flex flex-col items-center justify-center sm:p-4 relative overflow-hidden transition-colors duration-200">
+      {/* Ambient Glow */}
+      <div className="absolute top-[-15%] right-[-10%] w-[420px] h-[420px] bg-violet-600/15 rounded-full blur-[120px] pointer-events-none" />
+      <div className="absolute bottom-[-15%] left-[-10%] w-[420px] h-[420px] bg-blue-600/15 rounded-full blur-[120px] pointer-events-none" />
 
-            <div className="w-full max-w-md relative z-10">
-                <div className="bg-white border border-gray-100 rounded-3xl p-6 sm:p-8 md:p-10 shadow-xl shadow-gray-200/50">
-                    <div className="text-center mb-8">
-                        <img src="/pwa-192x192.png" alt="Logo Keuangan" width="64" height="64" decoding="async" className="w-16 h-16 rounded-2xl mx-auto mb-6 shadow-lg shadow-blue-500/20 object-cover" />
-                        <h2 className="text-3xl font-bold text-gray-900 mb-2 tracking-tight">{t('home.ctaLogin')}</h2>
-                        <p className="text-gray-700 text-sm">{t('auth.loginSubtitle')}</p>
-                    </div>
+      <div className="w-full sm:max-w-md min-h-screen sm:min-h-0 flex flex-col justify-between sm:justify-center relative z-10">
+        <div className="flex-1 sm:flex-initial bg-white dark:bg-[#0f111d] sm:border border-gray-200 dark:border-white/10 sm:rounded-3xl px-6 py-7 sm:p-8 md:p-10 sm:shadow-2xl flex flex-col justify-between">
+          <div>
+            {/* Top Bar: Back + Theme Toggle */}
+            <div className="flex items-center justify-between mb-6">
+              <Link
+                to="/"
+                aria-label="Kembali ke Beranda"
+                className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-[#171926] border border-gray-200 dark:border-white/10 flex items-center justify-center text-gray-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-[#222538] transition"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </Link>
 
-                    <form onSubmit={handleLogin} className="space-y-6">
-                        <div className="space-y-1.5">
-                            <label htmlFor="login-email" className="text-xs font-bold text-gray-700 uppercase tracking-wider ml-1">{t('auth.email')}</label>
-                            <div className="relative">
-                                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                    <Mail className="h-5 w-5 text-gray-500" />
-                                </div>
-                                <input
-                                    id="login-email"
-                                    type="email"
-                                    required
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    placeholder="email@example.com"
-                                    className="block w-full pl-11 pr-4 bg-gray-50 border border-gray-200 rounded-xl py-3.5 text-gray-900 placeholder-gray-500 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition text-sm"
-                                />
-                            </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <label htmlFor="login-password" className="text-xs font-bold text-gray-700 uppercase tracking-wider ml-1">{t('auth.password')}</label>
-                            <div className="relative">
-                                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                    <Lock className="h-5 w-5 text-gray-500" />
-                                </div>
-                                <input
-                                    id="login-password"
-                                    type={showPassword ? 'text' : 'password'}
-                                    required
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    placeholder="••••••••"
-                                    className="block w-full pl-11 pr-11 bg-gray-50 border border-gray-200 rounded-xl py-3.5 text-gray-900 placeholder-gray-500 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition text-sm"
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setShowPassword(prev => !prev)}
-                                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-500 hover:text-gray-800 transition"
-                                >
-                                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                                </button>
-                            </div>
-                        </div>
-
-                        {error && (
-                            <div className="p-3 rounded-lg bg-red-50 border border-red-100 flex items-start gap-3">
-                                <AlertCircle className="w-4 h-4 text-red-600 mt-0.5 shrink-0" />
-                                <p className="text-red-600 text-xs font-medium">{error}</p>
-                            </div>
-                        )}
-
-                        <button
-                            type="submit"
-                            disabled={loading}
-                            className="w-full flex justify-center items-center py-4 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-sm transition transform active:scale-95 shadow-lg shadow-blue-600/20 disabled:opacity-50 disabled:cursor-not-allowed group"
-                        >
-                            {loading ? t('processing') : t('auth.loginButton')}
-                            {!loading && <ArrowRight className="ml-2 w-4 h-4 group-hover:translate-x-1 transition-transform" />}
-                        </button>
-                    </form>
-
-                    <div className="my-5 flex items-center gap-3">
-                        <div className="flex-1 h-px bg-gray-200" />
-                        <span className="text-xs font-medium text-gray-500">atau</span>
-                        <div className="flex-1 h-px bg-gray-200" />
-                    </div>
-
-                    <GoogleAuthButton
-                        redirectTo={safeRedirect}
-                        label="Masuk dengan Google"
-                        onError={setError}
-                        disabled={loading}
-                    />
-
-                    <div className="mt-8 pt-6 border-t border-gray-100 space-y-4 text-center">
-                        <p className="text-sm text-gray-700">
-                            {t('auth.noAccount')}{' '}
-                            <Link to="/register" className="font-bold text-blue-600 hover:text-blue-700 transition">
-                                {t('auth.registerNow')}
-                            </Link>
-                        </p>
-                        <div className="flex flex-wrap items-center justify-center gap-3 text-xs">
-                            <Link to="/" className="text-gray-600 hover:text-gray-900 transition font-medium">
-                                ← {t('errors.backToHome')}
-                            </Link>
-                            <span className="text-gray-300">•</span>
-                            <Link to="/dashboard-publik" className="inline-flex items-center font-bold text-blue-600 hover:text-blue-700 transition">
-                                <LayoutDashboard className="w-3.5 h-3.5 mr-1" />
-                                {t('auth.backToPublic')}
-                            </Link>
-                        </div>
-                    </div>
-                </div>
-
-                <p className="text-center text-gray-600 text-xs mt-8">
-                    {t('auth.copyright', { year: new Date().getFullYear() })}
-                </p>
+              <button
+                type="button"
+                onClick={toggleDarkMode}
+                aria-label={isDark ? 'Mode Terang' : 'Mode Gelap'}
+                className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-[#171926] border border-gray-200 dark:border-white/10 flex items-center justify-center text-gray-700 dark:text-amber-300 hover:bg-gray-200 dark:hover:bg-[#222538] transition cursor-pointer"
+              >
+                {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </button>
             </div>
-        </main>
-    );
+
+            {/* Welcome Header + 3D Planet Graphic */}
+            <div className="flex items-center justify-between gap-3 mb-8">
+              <div>
+                <h1 className="text-3xl sm:text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white leading-tight">
+                  Selamat
+                  <br />
+                  Datang!
+                </h1>
+                <p className="text-gray-500 dark:text-slate-400 text-xs sm:text-sm mt-2">
+                  Masuk ke akun Keuangan Anda
+                </p>
+              </div>
+              <AuthPlanetGraphic />
+            </div>
+
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label htmlFor="login-email" className="sr-only">
+                  {t('auth.email')}
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                    <Mail className="h-5 w-5 text-violet-500 dark:text-violet-400" />
+                  </div>
+                  <input
+                    id="login-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Email akun Anda"
+                    className="block w-full pl-12 pr-4 bg-gray-50 dark:bg-[#171926] border border-gray-200 dark:border-white/10 rounded-2xl py-3.5 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 outline-none transition text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="login-password" className="sr-only">
+                  {t('auth.password')}
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                    <Lock className="h-5 w-5 text-violet-500 dark:text-violet-400" />
+                  </div>
+                  <input
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Kata sandi"
+                    className="block w-full pl-12 pr-12 bg-gray-50 dark:bg-[#171926] border border-gray-200 dark:border-white/10 rounded-2xl py-3.5 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500 outline-none transition text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Sembunyikan sandi' : 'Lihat sandi'}
+                    className="absolute inset-y-0 right-0 pr-4 flex items-center text-gray-400 hover:text-gray-700 dark:hover:text-slate-200 transition cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              {error && (
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 mt-0.5 shrink-0" />
+                  <p className="text-rose-600 dark:text-rose-300 text-xs font-medium">{error}</p>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-4 px-4 mt-2 bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-600 hover:from-blue-600 hover:to-violet-700 text-white rounded-2xl font-bold text-sm transition transform active:scale-[0.98] shadow-lg shadow-indigo-500/30 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              >
+                {loading ? t('processing') : 'Masuk'}
+              </button>
+            </form>
+
+            <div className="my-6 flex items-center gap-3">
+              <div className="flex-1 h-px bg-gray-200 dark:bg-white/10" />
+              <span className="text-xs font-medium text-gray-400 dark:text-slate-500">
+                atau lanjutkan dengan
+              </span>
+              <div className="flex-1 h-px bg-gray-200 dark:bg-white/10" />
+            </div>
+
+            <GoogleAuthButton
+              redirectTo={safeRedirect}
+              label="Lanjutkan dengan Google"
+              onError={setError}
+              disabled={loading}
+            />
+          </div>
+
+          <div className="mt-8 pt-5 border-t border-gray-100 dark:border-white/10 space-y-3 text-center">
+            <p className="text-xs sm:text-sm text-gray-600 dark:text-slate-400">
+              {t('auth.noAccount')}{' '}
+              <Link
+                to="/register"
+                className="font-bold text-violet-600 dark:text-violet-400 hover:underline transition"
+              >
+                Daftar Sekarang
+              </Link>
+            </p>
+            <div className="flex items-center justify-center gap-3 text-xs">
+              <Link
+                to="/dashboard-publik"
+                className="inline-flex items-center font-semibold text-blue-600 dark:text-blue-400 hover:underline transition"
+              >
+                <LayoutDashboard className="w-3.5 h-3.5 mr-1" />
+                Laporan Keuangan
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
 };
 
 export default AdminLogin;

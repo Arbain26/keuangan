@@ -68,6 +68,9 @@ import { EditUserModal } from '../components/dashboard/EditUserModal';
 import { LimitModal } from '../components/dashboard/LimitModal';
 import { PlanStatusBanners } from '../components/dashboard/PlanStatusBanners';
 import { ProfileSettingsView } from '../components/dashboard/ProfileSettingsView';
+import { MobileBottomNav } from '../components/dashboard/MobileBottomNav';
+import { MobileHomeOverview } from '../components/dashboard/MobileHomeOverview';
+import { MobileAnalyticsView } from '../components/dashboard/MobileAnalyticsView';
 import { BudgetManager } from '../components/BudgetManager';
 import { AdminSubscriptionCenter } from '../components/AdminSubscriptionCenter';
 
@@ -944,8 +947,8 @@ const AdminDashboard = () => {
                 />
 
                 {/* Main Content Area */}
-                <main className="flex-1 min-w-0 md:ml-64 bg-gray-50/60 p-4 md:p-8">
-                    <div className="max-w-6xl mx-auto space-y-8">
+                <main className="flex-1 min-w-0 md:ml-64 bg-gray-50/60 p-4 pb-28 md:p-8 md:pb-8">
+                    <div className="max-w-6xl mx-auto space-y-6 md:space-y-8">
                         {loading ? (
                             <div className="flex flex-col items-center justify-center min-h-[400px]">
                                 <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4" />
@@ -953,8 +956,8 @@ const AdminDashboard = () => {
                             </div>
                         ) : (
                             <>
-                                {/* Page Header Bar */}
-                                <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-gray-200/80 pb-6">
+                                {/* Page Header Bar (hidden on mobile dashboard overview for sleek native app card header) */}
+                                <div className={`${activeTab === 'dashboard' ? 'hidden md:flex' : 'flex'} flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-gray-200/80 pb-5 md:pb-6`}>
                                     <div>
                                         <div className="flex items-center gap-2 mb-1">
                                             <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
@@ -997,7 +1000,7 @@ const AdminDashboard = () => {
                                     )}
 
                                     {activeTab === 'reports' && (
-                                        <div className="flex items-center gap-2 flex-wrap">
+                                        <div className="hidden md:flex items-center gap-2 flex-wrap">
                                             <button
                                                 onClick={handleExportPdf}
                                                 disabled={isExportingPdf}
@@ -1073,95 +1076,116 @@ const AdminDashboard = () => {
                                         {/* TAB 1: DASHBOARD OVERVIEW */}
                                         {activeTab === 'dashboard' && (
                                             <div className="space-y-6">
-                                                <TransactionFilterBar
-                                                    activePeriod={activePeriod}
-                                                    onSelectPeriod={setActivePeriod}
-                                                    recordsCount={filteredTransactions.length}
-                                                    t={t}
-                                                />
-
-                                                <TransactionStatsCards
+                                                {/* Mobile / PWA Fintech Home View (< md) */}
+                                                <MobileHomeOverview
+                                                    balance={balance}
                                                     totalIncome={totalIncome}
                                                     totalExpense={totalExpense}
-                                                    balance={balance}
+                                                    activePeriod={activePeriod}
+                                                    onSelectPeriod={setActivePeriod}
+                                                    recentTransactions={filteredTransactions}
                                                     displayCurrency={displayCurrency}
-                                                    t={t}
+                                                    displayDate={displayDate}
+                                                    getCategoryLabel={getCategoryLabel}
+                                                    onSelectTab={setActiveTab}
+                                                    onTriggerScanReceipt={() => {
+                                                        setActiveTab('transactions');
+                                                        setTimeout(() => receiptInputRef.current?.click(), 160);
+                                                    }}
                                                 />
 
-                                                <DashboardCharts
-                                                    chartOptions={chartOptions}
-                                                    chartData={chartData}
-                                                    categoryChartOptions={categoryChartOptions}
-                                                    categoryChartData={categoryChartData}
-                                                    topCategories={topCategories}
-                                                    totalExpenseAmount={totalExpenseAmount}
-                                                    colorPalette={colorPalette}
-                                                    currency={currency}
-                                                    displayCurrency={displayCurrency}
-                                                    getCategoryLabel={getCategoryLabel}
-                                                    t={t}
-                                                    lang={lang}
-                                                    chartsLevel={planEntitlements.features.chartsLevel}
-                                                    comparePeriodsAllowed={planEntitlements.features.comparePeriods}
-                                                    chartMode={effectiveChartMode}
-                                                    onChangeChartMode={(mode) => {
-                                                        const check = checkChartAccess({ planCode: effectivePlanCode, mode });
-                                                        if (!check.allowed) {
+                                                {/* Desktop Dashboard Widgets (>= md) */}
+                                                <div className="hidden md:block space-y-6">
+                                                    <TransactionFilterBar
+                                                        activePeriod={activePeriod}
+                                                        onSelectPeriod={setActivePeriod}
+                                                        recordsCount={filteredTransactions.length}
+                                                        t={t}
+                                                    />
+
+                                                    <TransactionStatsCards
+                                                        totalIncome={totalIncome}
+                                                        totalExpense={totalExpense}
+                                                        balance={balance}
+                                                        displayCurrency={displayCurrency}
+                                                        t={t}
+                                                    />
+
+                                                    <DashboardCharts
+                                                        chartOptions={chartOptions}
+                                                        chartData={chartData}
+                                                        categoryChartOptions={categoryChartOptions}
+                                                        categoryChartData={categoryChartData}
+                                                        topCategories={topCategories}
+                                                        totalExpenseAmount={totalExpenseAmount}
+                                                        colorPalette={colorPalette}
+                                                        currency={currency}
+                                                        displayCurrency={displayCurrency}
+                                                        getCategoryLabel={getCategoryLabel}
+                                                        t={t}
+                                                        lang={lang}
+                                                        chartsLevel={planEntitlements.features.chartsLevel}
+                                                        comparePeriodsAllowed={planEntitlements.features.comparePeriods}
+                                                        chartMode={effectiveChartMode}
+                                                        onChangeChartMode={(mode) => {
+                                                            const check = checkChartAccess({ planCode: effectivePlanCode, mode });
+                                                            if (!check.allowed) {
+                                                                setLimitModal({
+                                                                    title: 'Akses Grafik Lengkap',
+                                                                    message: check.message,
+                                                                });
+                                                                return;
+                                                            }
+                                                            setChartMode(mode);
+                                                        }}
+                                                        onLockedChartClick={(mode) => {
+                                                            const check = checkChartAccess({ planCode: effectivePlanCode, mode });
                                                             setLimitModal({
-                                                                title: 'Akses Grafik Lengkap',
+                                                                title: 'Fitur Grafik Paket 1 Tahun',
                                                                 message: check.message,
                                                             });
-                                                            return;
-                                                        }
-                                                        setChartMode(mode);
-                                                    }}
-                                                    onLockedChartClick={(mode) => {
-                                                        const check = checkChartAccess({ planCode: effectivePlanCode, mode });
-                                                        setLimitModal({
-                                                            title: 'Fitur Grafik Paket 1 Tahun',
-                                                            message: check.message,
-                                                        });
-                                                    }}
-                                                />
+                                                        }}
+                                                    />
 
-                                                {/* Monthly Budget Widget */}
-                                                <motion.div
-                                                    initial={{ opacity: 0, y: 15 }}
-                                                    animate={{ opacity: 1, y: 0 }}
-                                                    transition={{ delay: 0.15, duration: 0.4 }}
-                                                    className="bg-white border border-gray-100 rounded-3xl p-6 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
-                                                >
-                                                    <div className="flex items-center gap-3.5">
-                                                        <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                                                            <Target className="w-6 h-6" />
-                                                        </div>
-                                                        <div>
-                                                            <div className="flex flex-wrap items-center gap-2 mb-0.5">
-                                                                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">
-                                                                    {t('budgets.title')}
-                                                                </span>
-                                                                <span className="text-[10px] font-bold px-2 py-0.5 bg-blue-50 text-blue-700 rounded-full">
-                                                                    {Object.keys(budgets).length} {t('budgets.category')}
-                                                                </span>
-                                                            </div>
-                                                            <h4 className="text-base font-bold text-gray-900">
-                                                                {lang === 'en' ? 'Monthly Budget Limits & Allocation' : 'Status Batas & Alokasi Anggaran Bulanan'}
-                                                            </h4>
-                                                            <p className="text-xs text-gray-500">
-                                                                {t('budgets.subtitle')}
-                                                            </p>
-                                                        </div>
-                                                    </div>
-
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setActiveTab('budgets')}
-                                                        className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center gap-2 shrink-0"
+                                                    {/* Monthly Budget Widget */}
+                                                    <motion.div
+                                                        initial={{ opacity: 0, y: 15 }}
+                                                        animate={{ opacity: 1, y: 0 }}
+                                                        transition={{ delay: 0.15, duration: 0.4 }}
+                                                        className="bg-white border border-gray-100 rounded-3xl p-6 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
                                                     >
-                                                        <Target className="w-3.5 h-3.5" />
-                                                        <span>{t('budgets.addBudget')}</span>
-                                                    </button>
-                                                </motion.div>
+                                                        <div className="flex items-center gap-3.5">
+                                                            <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                                                                <Target className="w-6 h-6" />
+                                                            </div>
+                                                            <div>
+                                                                <div className="flex flex-wrap items-center gap-2 mb-0.5">
+                                                                    <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">
+                                                                        {t('budgets.title')}
+                                                                    </span>
+                                                                    <span className="text-[10px] font-bold px-2 py-0.5 bg-blue-50 text-blue-700 rounded-full">
+                                                                        {Object.keys(budgets).length} {t('budgets.category')}
+                                                                    </span>
+                                                                </div>
+                                                                <h4 className="text-base font-bold text-gray-900">
+                                                                    {lang === 'en' ? 'Monthly Budget Limits & Allocation' : 'Status Batas & Alokasi Anggaran Bulanan'}
+                                                                </h4>
+                                                                <p className="text-xs text-gray-500">
+                                                                    {t('budgets.subtitle')}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setActiveTab('budgets')}
+                                                            className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center gap-2 shrink-0"
+                                                        >
+                                                            <Target className="w-3.5 h-3.5" />
+                                                            <span>{t('budgets.addBudget')}</span>
+                                                        </button>
+                                                    </motion.div>
+                                                </div>
 
                                                 {/* Super Admin User Management Table */}
                                                 {isAdminUtama && (
@@ -1246,6 +1270,28 @@ const AdminDashboard = () => {
                                         {/* TAB 4: FINANCIAL REPORTS */}
                                         {activeTab === 'reports' && (
                                             <div className="space-y-4">
+                                                {/* Mobile / PWA Fintech Analytics View (< md) */}
+                                                <MobileAnalyticsView
+                                                    chartsLevel={planEntitlements.features.chartsLevel}
+                                                    totalIncome={totalIncome}
+                                                    totalExpense={totalExpense}
+                                                    totalExpenseAmount={totalExpenseAmount}
+                                                    topCategories={topCategories}
+                                                    colorPalette={colorPalette}
+                                                    categoryChartData={categoryChartData}
+                                                    categoryChartOptions={categoryChartOptions}
+                                                    chartData={chartData}
+                                                    chartOptions={chartOptions}
+                                                    budgets={budgets}
+                                                    displayCurrency={displayCurrency}
+                                                    getCategoryLabel={getCategoryLabel}
+                                                    onSelectTab={setActiveTab}
+                                                    onExportPdf={handleExportPdf}
+                                                    onExportExcel={handleExportExcel}
+                                                    onExportCsv={handleExportCsv}
+                                                    isExportingPdf={isExportingPdf}
+                                                />
+
                                                 {planEntitlements.features.supportLevel !== 'none' && (
                                                     <div className="rounded-2xl border border-blue-100 bg-blue-50/70 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-blue-900">
                                                         <span>
@@ -1257,14 +1303,17 @@ const AdminDashboard = () => {
                                                         </span>
                                                     </div>
                                                 )}
-                                                <FinancialReportsView
-                                                    transactions={filteredTransactions}
-                                                    activePeriod={activePeriod}
-                                                    currency={currency}
-                                                    displayCurrency={displayCurrency}
-                                                    lang={lang}
-                                                    t={t}
-                                                />
+
+                                                <div className="hidden md:block">
+                                                    <FinancialReportsView
+                                                        transactions={filteredTransactions}
+                                                        activePeriod={activePeriod}
+                                                        currency={currency}
+                                                        displayCurrency={displayCurrency}
+                                                        lang={lang}
+                                                        t={t}
+                                                    />
+                                                </div>
                                             </div>
                                         )}
 
@@ -1304,6 +1353,9 @@ const AdminDashboard = () => {
                     </div>
                 </main>
             </div>
+
+            {/* Mobile / PWA Bottom App Tab Bar (< md) */}
+            <MobileBottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
 
             {/* Modals */}
             <EditUserModal
