@@ -20,7 +20,6 @@ export function TransactionForm({
   isCustomCategory,
   setIsCustomCategory,
   receiptInputRef,
-  onReceiptPhotoUpload,
   isScanningReceipt,
   scanProgress,
   t
@@ -48,17 +47,7 @@ export function TransactionForm({
           )}
         </div>
 
-        {/* Receipt OCR Trigger */}
-        <input
-          id="receipt-file-input"
-          type="file"
-          ref={receiptInputRef}
-          onChange={onReceiptPhotoUpload}
-          accept="image/*"
-          className="hidden"
-          aria-label="Unggah foto nota atau struk"
-        />
-
+        {/* Receipt OCR Trigger Button (input lives in AdminDashboard for synchronous mobile tap) */}
         <button
           type="button"
           onClick={() => receiptInputRef.current?.click()}

@@ -437,21 +437,27 @@ const AdminDashboard = () => {
                 return;
             }
 
+            setActiveTab('transactions');
             setScanProgress('Mempersiapkan OCR...');
             const scanResult = await scanReceiptImage(file, (p) => setScanProgress(p));
-            if (scanResult.success) {
-                const amountVal = scanResult.totalAmount || scanResult.estimatedAmount || 0;
+            const amountVal = Number(scanResult?.amount || 0);
+            const hasDetectedText = Boolean(scanResult?.rawText && scanResult.rawText.trim().length > 0);
+            if (amountVal > 0 || hasDetectedText) {
                 setFormData(prev => ({
                     ...prev,
-                    type: 'pengeluaran',
+                    type: scanResult.type || 'pengeluaran',
                     amount: amountVal > 0 ? formatNumberInput(currency === 'USD' ? Math.round(amountVal / exchangeRate) : amountVal) : prev.amount,
                     date: scanResult.date || prev.date,
                     category: scanResult.category || 'belanja',
-                    description: scanResult.merchantName ? `Struk: ${scanResult.merchantName}` : prev.description
+                    description: scanResult.description && scanResult.description !== '-' ? scanResult.description : prev.description
                 }));
-                showToast(`Nota terdeteksi! Kategori: ${scanResult.category || 'Belanja'}`);
+                if (amountVal > 0) {
+                    showToast(`Nota terdeteksi! Kategori: ${scanResult.category || 'Belanja'}`);
+                } else {
+                    showToast('Teks nota terbaca, silakan lengkapi nominal secara manual.', 'error');
+                }
             } else {
-                showToast('Tidak dapat mendeteksi total nota secara akurat.', 'error');
+                showToast('Tidak dapat membaca teks pada foto nota. Pastikan foto jelas dan tidak buram.', 'error');
             }
         } catch (error) {
             console.error('Error OCR receipt scan:', error);
@@ -1088,10 +1094,7 @@ const AdminDashboard = () => {
                                                     displayDate={displayDate}
                                                     getCategoryLabel={getCategoryLabel}
                                                     onSelectTab={setActiveTab}
-                                                    onTriggerScanReceipt={() => {
-                                                        setActiveTab('transactions');
-                                                        setTimeout(() => receiptInputRef.current?.click(), 160);
-                                                    }}
+                                                    onTriggerScanReceipt={() => receiptInputRef.current?.click()}
                                                 />
 
                                                 {/* Desktop Dashboard Widgets (>= md) */}
@@ -1353,6 +1356,17 @@ const AdminDashboard = () => {
                     </div>
                 </main>
             </div>
+
+            {/* Always-mounted Receipt OCR File Input (allows synchronous mobile tap trigger from any tab) */}
+            <input
+                id="receipt-file-input"
+                type="file"
+                ref={receiptInputRef}
+                onChange={handleReceiptPhotoUpload}
+                accept="image/*"
+                className="hidden"
+                aria-label="Unggah foto nota atau struk"
+            />
 
             {/* Mobile / PWA Bottom App Tab Bar (< md) */}
             <MobileBottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
