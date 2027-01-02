@@ -350,11 +350,11 @@ Mohon bantuan untuk verifikasi & approve akun saya ya. Terima kasih!`;
                         </div>
                     </div>
 
-                    {/* Instruction */}
-                    <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3.5 text-xs text-gray-700 space-y-1">
-                        <p className="font-bold text-emerald-900 text-[11px]">💡 Petunjuk Transfer E-Wallet:</p>
-                        <p className="text-gray-600 text-[11px]">
-                            Buka aplikasi DANA / GoPay / OVO Anda, pilih menu <strong>Kirim / Transfer ke Nomor HP</strong>, masukkan nomor <strong>{EWALLET_NUM}</strong>, pastikan nama penerima <strong>{EWALLET_NAME}</strong>, lalu masukkan nominal transfer <strong>{formatCurrency(totalAmount)}</strong>.
+                    {/* Warning Notice */}
+                    <div className="bg-amber-50 border border-amber-300 rounded-2xl p-3.5 text-xs text-amber-900 space-y-1">
+                        <p className="font-bold text-amber-900 text-[11px]">⚠️ Peringatan Penting:</p>
+                        <p className="text-amber-800 text-[11px] leading-relaxed">
+                            Setelah berhasil melakukan pembayaran sebesar <strong>{formatCurrency(totalAmount)}</strong> ke nomor <strong>{EWALLET_NUM}</strong> (a.n. <strong>{EWALLET_NAME}</strong>), <strong>segera kirimkan bukti transfer ke WhatsApp Admin</strong> melalui tombol di bawah agar paket Anda langsung diproses dan diaktifkan.
                         </p>
                     </div>
                 </div>
@@ -423,11 +423,11 @@ Mohon bantuan untuk verifikasi & approve akun saya ya. Terima kasih!`;
                         </div>
                     </div>
 
-                    {/* Instruction */}
-                    <div className="bg-purple-50/70 border border-purple-200 rounded-2xl p-3.5 text-xs text-gray-700 space-y-1">
-                        <p className="font-bold text-purple-900 text-[11px]">💡 Petunjuk Transfer Rekening:</p>
-                        <p className="text-gray-600 text-[11px]">
-                            Transfer dapat dilakukan melalui <strong>BRImo (Mobile Banking)</strong>, ATM BRI, atau transfer antar bank (masukkan kode bank BRI: <strong>002</strong> diikuti rekening <strong>{BRI_REK}</strong>).
+                    {/* Warning Notice */}
+                    <div className="bg-amber-50 border border-amber-300 rounded-2xl p-3.5 text-xs text-amber-900 space-y-1">
+                        <p className="font-bold text-amber-900 text-[11px]">⚠️ Peringatan Penting:</p>
+                        <p className="text-amber-800 text-[11px] leading-relaxed">
+                            Setelah berhasil transfer sebesar <strong>{formatCurrency(totalAmount)}</strong> ke rekening BRI <strong>{BRI_REK}</strong> (a.n. <strong>{BRI_NAME}</strong>), <strong>segera kirimkan bukti pembayaran ke WhatsApp Admin</strong> melalui tombol di bawah agar pesanan Anda langsung diverifikasi dan diaktifkan.
                         </p>
                     </div>
                 </div>

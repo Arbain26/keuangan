@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
 import ProtectedRoute from './components/ProtectedRoute';
 import ErrorBoundary from './components/ErrorBoundary';
+import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 import { supabase } from './lib/supabaseClient';
 import { useLanguage } from './hooks/useLanguage';
 import { usePageTitle } from './hooks/usePageTitle';
@@ -165,6 +166,7 @@ function App() {
     <Router>
       <div className="min-h-screen bg-white text-gray-900 font-sans">
         <AppRoutes />
+        <PwaInstallPrompt />
       </div>
     </Router>
   );

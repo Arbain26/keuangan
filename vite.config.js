@@ -22,12 +22,19 @@ export default defineConfig({
     nodePolyfills({ include: ['stream', 'buffer', 'process', 'util', 'path'] }),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'masked-icon.svg'],
+      includeAssets: ['pwa-192x192.png', 'pwa-512x512.png'],
+      workbox: {
+        cleanupOutdatedCaches: true,
+        navigateFallback: '/index.html',
+      },
       manifest: {
         name: 'Keuangan',
         short_name: 'Keuangan',
         description: 'Aplikasi Pengelola Keuangan Cerdas dan Transparan',
-        theme_color: '#f9fafb',
+        start_url: '/',
+        scope: '/',
+        orientation: 'portrait-primary',
+        theme_color: '#2563eb',
         background_color: '#f9fafb',
         display: 'standalone',
         icons: [

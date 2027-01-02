@@ -26,7 +26,7 @@ export function TransactionTable({
       initial={{ opacity: 0, x: 20 }} 
       animate={{ opacity: 1, x: 0 }} 
       transition={{ duration: 0.4, ease: 'easeOut' }}
-      className="lg:col-span-2"
+      className="lg:col-span-2 min-w-0"
     >
       <div className="bg-white border border-gray-200 rounded-xl shadow-sm shadow-gray-100 overflow-hidden flex flex-col lg:max-h-[calc(100vh-12rem)]">
         {/* Header & Search */}
