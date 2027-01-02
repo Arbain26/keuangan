@@ -6,20 +6,20 @@ import { ArrowRight, Download } from 'lucide-react';
  */
 export function MobilePwaHero({ isAuthenticated, isStandalone, onTriggerInstall, onSkipToContent }) {
   return (
-    <section className="md:hidden">
-      <div className="relative min-h-[100dvh] flex flex-col justify-between overflow-hidden bg-gradient-to-br from-[#041030] via-[#0a276e] to-[#0f3899] text-white px-6 pt-6 pb-8">
+    <section className="md:hidden w-full">
+      <div className="relative w-full min-h-[100dvh] flex flex-col justify-between overflow-hidden bg-gradient-to-br from-[#041030] via-[#0a276e] to-[#0f3899] text-white px-6 pt-6 pb-8">
         {/* Decorative light curves */}
         <div className="absolute -top-20 -right-20 w-56 h-56 rounded-full bg-sky-400/15 blur-2xl pointer-events-none" />
         <div className="absolute bottom-16 -left-16 w-48 h-48 rounded-full bg-indigo-500/25 blur-2xl pointer-events-none" />
 
         {/* Step progress bar */}
-        <div className="flex items-center justify-between text-[11px] text-blue-200/90 font-semibold mb-6">
-          <div className="flex items-center gap-2">
-            <span>01 / 03</span>
-            <div className="flex items-center gap-1">
-              <span className="w-7 h-1 rounded-full bg-sky-400" />
-              <span className="w-4 h-1 rounded-full bg-white/25" />
-              <span className="w-4 h-1 rounded-full bg-white/25" />
+        <div className="flex items-center justify-between text-xs text-blue-200/95 font-semibold mb-6">
+          <div className="flex items-center gap-2.5">
+            <span className="tabular-nums tracking-wide">01 / 03</span>
+            <div className="flex items-center gap-1.5">
+              <span className="w-8 h-1.5 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.6)]" />
+              <span className="w-4 h-1.5 rounded-full bg-white/30" />
+              <span className="w-4 h-1.5 rounded-full bg-white/30" />
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -124,7 +124,7 @@ export function MobilePwaHero({ isAuthenticated, isStandalone, onTriggerInstall,
         <div className="space-y-2.5 mt-2">
           <Link
             to={isAuthenticated ? '/admin' : '/register'}
-            className="w-full py-3.5 px-5 rounded-2xl bg-white text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg active:scale-[0.99] transition"
+            className="w-full py-3.5 px-5 rounded-2xl bg-[#ffffff] hover:bg-blue-50 text-[#020617] font-extrabold text-sm flex items-center justify-center gap-2 shadow-xl shadow-black/20 active:scale-[0.99] transition"
           >
             <span>{isAuthenticated ? 'Buka Dashboard' : 'Mulai Sekarang'}</span>
             <ArrowRight className="w-4 h-4" />
