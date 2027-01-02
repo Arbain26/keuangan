@@ -2,11 +2,13 @@ import { useEffect, useState, useMemo, useCallback } from 'react';
 import { fetchPublicTransactions } from '../lib/api';
 import { calculateStats, parseSafeDate } from '../utils/calculations';
 import { normalizeCategory } from '../utils/format';
+import { Link } from 'react-router-dom';
 import { PublicNavbar } from '../components/layout/PublicNavbar';
-import { LogIn, TrendingUp, ShieldCheck, BarChart3, ArrowDown, AlertTriangle, Quote, PieChart, PiggyBank, Lightbulb, Sparkles, Search, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { LogIn, TrendingUp, ShieldCheck, BarChart3, ArrowDown, AlertTriangle, Quote, PieChart, PiggyBank, Lightbulb, Sparkles, Search, ChevronLeft, ChevronRight, X, Download } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useLanguage } from '../hooks/useLanguage';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 import {
     Chart as ChartJS,
     CategoryScale,
@@ -79,6 +81,7 @@ const PublicDashboard = () => {
     const [searchQuery, setSearchQuery] = useState('');
     const [typeFilter, setTypeFilter] = useState('all'); // all | pemasukan | pengeluaran
     const [currentPage, setCurrentPage] = useState(1);
+    const { isStandalone, triggerInstall } = usePwaInstall();
     const itemsPerPage = 10;
 
     useEffect(() => {
@@ -341,6 +344,19 @@ const PublicDashboard = () => {
                             <p className="text-sm sm:text-base text-gray-600 max-w-2xl mx-auto leading-relaxed">
                                 {t('public.heroSubtitle')}
                             </p>
+
+                            {!isStandalone && (
+                                <div className="mt-5 flex justify-center">
+                                    <button
+                                        type="button"
+                                        onClick={triggerInstall}
+                                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-blue-600/20 transition active:scale-[0.98] cursor-pointer"
+                                    >
+                                        <Download className="w-4 h-4" />
+                                        <span>Download Aplikasi (PWA)</span>
+                                    </button>
+                                </div>
+                            )}
 
                             {isDemoMode && (
                                 <div className="mt-4 inline-flex flex-wrap justify-center items-center gap-2 px-4 py-2 bg-blue-50 border border-blue-200 rounded-full text-xs text-blue-700 font-medium">

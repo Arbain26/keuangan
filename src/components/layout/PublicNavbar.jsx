@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Menu, X, Moon, Sun } from 'lucide-react';
+import { ArrowRight, Menu, X, Moon, Sun, Download } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useDarkMode } from '../../hooks/useDarkMode';
+import { usePwaInstall } from '../../hooks/usePwaInstall';
 
 /**
  * Shared navigation bar for all public pages (HomePage, PublicDashboard, PricingPage).
@@ -11,6 +12,7 @@ export function PublicNavbar({ user = null }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { isDark, toggleDarkMode } = useDarkMode();
+  const { isStandalone, triggerInstall } = usePwaInstall();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -105,6 +107,17 @@ export function PublicNavbar({ user = null }) {
 
           {/* Desktop CTA */}
           <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+            {!isStandalone && (
+              <button
+                type="button"
+                onClick={triggerInstall}
+                title="Download & Install Aplikasi (PWA)"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/80 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-xs font-bold transition cursor-pointer whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Download App</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={toggleDarkMode}
@@ -143,6 +156,18 @@ export function PublicNavbar({ user = null }) {
 
           {/* Mobile Actions */}
           <div className="flex items-center gap-1.5 lg:hidden">
+            {!isStandalone && (
+              <button
+                type="button"
+                onClick={triggerInstall}
+                aria-label="Download Aplikasi"
+                title="Download Aplikasi"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-bold transition cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>App</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={toggleDarkMode}
@@ -208,6 +233,19 @@ export function PublicNavbar({ user = null }) {
             </Link>
 
             <div className="pt-3 mt-2 border-t border-gray-100 flex flex-col gap-2">
+              {!isStandalone && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    triggerInstall();
+                  }}
+                  className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-bold text-sm transition cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Aplikasi (PWA)</span>
+                </button>
+              )}
               {user ? (
                 <Link
                   to="/admin"

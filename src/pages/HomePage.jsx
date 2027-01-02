@@ -4,10 +4,11 @@ import { motion, useInView } from 'framer-motion';
 import {
   ArrowRight, BarChart3, Shield, Zap, TrendingUp, PieChart,
   Wallet, CheckCircle, Star, ChevronRight,
-  Sparkles, Receipt, Users, Globe, Lock, Smartphone
+  Sparkles, Receipt, Users, Globe, Lock, Smartphone, Download
 } from 'lucide-react';
 import { PublicNavbar } from '../components/layout/PublicNavbar';
 import { FeedbackSection } from '../components/home/FeedbackSection';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 import { fetchTransactions, fetchPlatformStats } from '../lib/api';
 import { calculateStats } from '../utils/calculations';
 import { normalizeCategory, capitalizeText } from '../utils/format';
@@ -71,7 +72,12 @@ const Section = ({ children, className = '', id }) => {
 // ═══════════════════════════════════════════════════════════
 const HomePage = () => {
   const { t, lang, formatCurrency, formatDate } = useLanguage();
+  const { isStandalone, triggerInstall } = usePwaInstall();
   usePageTitle('appName');
+
+  const scrollToSection = (sectionId) => {
+    document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+  };
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [platformStats, setPlatformStats] = useState({
@@ -212,10 +218,29 @@ const HomePage = () => {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.2 }}
-              className="text-base sm:text-lg md:text-xl text-gray-600 mb-10 max-w-2xl mx-auto leading-relaxed"
+              className="text-base sm:text-lg md:text-xl text-gray-600 mb-8 max-w-2xl mx-auto leading-relaxed"
             >
               {t('home.heroSubtitle')}
             </motion.p>
+
+            {/* Direct PWA Download Button */}
+            {!isStandalone && (
+              <motion.div
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.3 }}
+                className="flex justify-center"
+              >
+                <button
+                  type="button"
+                  onClick={triggerInstall}
+                  className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm sm:text-base shadow-lg shadow-blue-600/25 transition-all active:scale-[0.98] cursor-pointer"
+                >
+                  <Download className="w-5 h-5" />
+                  <span>Download Aplikasi (PWA)</span>
+                </button>
+              </motion.div>
+            )}
 
             {/* Trust Badges */}
             <motion.div
@@ -779,6 +804,16 @@ const HomePage = () => {
                 <Sparkles className="w-4 h-4 text-amber-500" />
                 {t('home.ctaViewPremium')}
               </Link>
+              {!isStandalone && (
+                <button
+                  type="button"
+                  onClick={triggerInstall}
+                  className="inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold transition-all active:scale-[0.98] cursor-pointer"
+                >
+                  <Download className="w-5 h-5" />
+                  <span>Download Aplikasi</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -803,11 +838,11 @@ const HomePage = () => {
             <div>
               <h4 className="text-gray-900 font-semibold text-sm mb-4">{t('home.footerNav')}</h4>
               <ul className="space-y-2.5">
-                <li><button onClick={() => scrollTo('features')} className="text-gray-600 hover:text-blue-600 text-sm transition cursor-pointer">{t('home.navFeatures')}</button></li>
-                <li><button onClick={() => scrollTo('how-it-works')} className="text-gray-600 hover:text-blue-600 text-sm transition cursor-pointer">{t('home.navHowItWorks')}</button></li>
+                <li><button type="button" onClick={() => scrollToSection('features')} className="text-gray-600 hover:text-blue-600 text-sm transition cursor-pointer">{t('home.navFeatures')}</button></li>
+                <li><button type="button" onClick={() => scrollToSection('how-it-works')} className="text-gray-600 hover:text-blue-600 text-sm transition cursor-pointer">{t('home.navHowItWorks')}</button></li>
                 <li><Link to="/pricing" className="text-gray-600 hover:text-blue-600 text-sm transition">{t('home.navPricing')}</Link></li>
-                <li><Link to="/dashboard-publik" className="text-blue-600 hover:text-blue-700 font-medium text-sm transition">{t('home.navPublicDashboard')}</Link></li>
-                <li><button onClick={() => scrollTo('faq')} className="text-gray-600 hover:text-blue-600 text-sm transition cursor-pointer">{t('home.navFaq')}</button></li>
+                <li><Link to="/dashboard-publik" className="text-blue-600 hover:text-blue-700 font-medium text-sm transition">Laporan Keuangan</Link></li>
+                <li><button type="button" onClick={() => scrollToSection('testimonials')} className="text-gray-600 hover:text-blue-600 text-sm transition cursor-pointer">Masukan &amp; Saran</button></li>
               </ul>
             </div>
 
